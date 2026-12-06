@@ -43,6 +43,8 @@ input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line)
 .hint{color:var(--mute);font-size:13px;margin:6px 0 0}
 .warn{background:var(--dutybg);border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 10px}
 .ok{display:flex;gap:8px;align-items:center;font-weight:500}.ok input{width:22px;min-height:22px}
+.codebox{border-color:var(--duty)}
+.crow{display:grid;grid-template-columns:1fr auto;gap:8px}
 .err{color:var(--duty);font-weight:500;min-height:1.4em;margin:6px 0}
 /* plate */
 .plate{background:var(--plate);color:var(--plateink);border-radius:22px;padding:22px 20px;position:relative;overflow:hidden}
@@ -139,17 +141,24 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <div style="margin-bottom:8px"><label for="rh">مدة الراحة بعد التسليم (بالساعات)</label><input id="rh" type="number" inputmode="decimal" min="0" max="720" step="0.5" value="48">
       <div class="chips" data-for="rh"><button type="button" class="chip" data-v="48">48 ساعة</button><button type="button" class="chip" data-v="72">72 ساعة</button><button type="button" class="chip" data-v="24">24</button><button type="button" class="chip" data-v="96">96</button></div>
       <p class="hint">من وقت التسليم إلى وقت الاستلام التالي.</p></div>
-    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط ولا يمكن تعديلها بعد الحفظ، وبعدها يُقفل الجدول فلا يمكن تعديله ولا إنشاء جدول آخر.</p>
+    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط ولا يمكن تعديلها بعد الحفظ، ولكل شخص جدول واحد فقط.</p>
     <label class="ok"><input type="checkbox" id="cf"> تأكدت أن التاريخ والوقت والمدد صحيحة</label>
     <p class="err" id="err" role="alert"></p>
     <button class="btn main" type="submit" id="go">احسب جدولي واحفظه</button>
   </form>
+  <details class="small" style="margin-top:14px"><summary>سجلت من جهاز آخر؟ أدخل رمزك</summary>
+    <div class="crow" style="margin-top:10px"><input id="cin" dir="ltr" maxlength="10" autocomplete="off" aria-label="رمز الدخول"><button class="btn" id="cgo" type="button">افتح</button></div>
+  </details>
 </section>
 
 <p id="boot" class="hint" style="text-align:center">جاري التحميل…</p>
 
 <main id="dash" class="hidden">
-
+  <section class="card codebox hidden" id="codeBox" style="margin-bottom:16px">
+    <b>رمزك الخاص: <span class="num" id="codeV" dir="ltr"></span></b>
+    <p class="hint">جدولك خاص بك ولا يراه غيرك، وبياناته مقفلة لا تُعدّل. احفظ الرمز أو الرابط، تحتاجه لفتح جدولك من جوال آخر ولا يمكن استرجاعه.</p>
+    <button class="btn" id="codeCp" type="button" style="margin-top:8px">نسخ رابط جدولي</button>
+  </section>
   <div class="grid two">
     <div class="grid">
       <section class="plate" id="plate" aria-live="polite">
@@ -203,7 +212,7 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 <script>
 {
 const $=id=>document.getElementById(id);
-const H=3600e3, DAY=864e5, KEY='duty-roster-v1', API='api.php';
+const H=3600e3, DAY=864e5, KEY='duty-roster-v1', CKEY='duty-roster-code', API='api.php';
 const fG=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fGs=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'});
 const fGm=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric'});
@@ -270,6 +279,7 @@ function details(){
 }
 function show(){
   only('dash');
+  const cd=localStorage.getItem(CKEY);if(cd){$('codeV').textContent=cd;$('codeBox').classList.remove('hidden')}
   $('who').textContent=(cfg.name?cfg.name+' · ':'')+'استلام '+cfg.duty+' ساعات، راحة '+cfg.rest+' ساعة';
   const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;plate();nextList();cal();yRun();
 }
@@ -288,17 +298,27 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();
   try{
     const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
     const j=await r.json().catch(()=>({}));
-    if(r.status===201&&j.profile){cfg=j.profile;save(cfg);show();scrollTo({top:0});return}
-    if(r.status===409){location.reload();return}
+    if(r.status===201&&j.code){localStorage.setItem(CKEY,j.code);cfg=j.profile;save(cfg);show();scrollTo({top:0});return}
+    if(r.status===429){$('err').textContent='تم تسجيل جداول كثيرة من هذه الشبكة اليوم. حاول غداً.';return}
     $('err').textContent='تعذّر الحفظ، حاول مرة أخرى.';
   }catch(x){$('err').textContent='تحتاج اتصالاً بالإنترنت لحفظ بياناتك أول مرة.'}
   finally{$('go').disabled=false}
 });
-async function fetchProfile(){
-  const r=await fetch(API,{cache:'no-store'});
+async function fetchProfile(code){
+  const r=await fetch(API,{cache:'no-store',headers:{'X-Code':code}});
   if(!(r.headers.get('content-type')||'').includes('json'))throw new Error('no-api');
   return {code:r.status,body:await r.json()};
 }
+async function openCode(code,errEl){
+  code=String(code||'').trim().toUpperCase();if(!code)return;
+  try{const r=await fetchProfile(code);
+    if(r.body.status==='ok'){localStorage.setItem(CKEY,code);cfg=r.body.profile;save(cfg);show();return}
+    errEl.textContent='الرمز غير صحيح.';
+  }catch(x){errEl.textContent='تعذّر الاتصال، حاول لاحقاً.'}
+}
+$('cgo').addEventListener('click',()=>openCode($('cin').value,$('err')));
+$('codeCp').addEventListener('click',async()=>{const b=$('codeCp');const u=location.origin+location.pathname+'?code='+localStorage.getItem(CKEY);
+  try{await navigator.clipboard.writeText(u);b.textContent='تم النسخ ✓'}catch(e){b.textContent=u}setTimeout(()=>b.textContent='نسخ رابط جدولي',2500)});
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);sel=null;cal()});
 $('nxt').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);sel=null;cal()});
 $('tdy').addEventListener('click',()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;cal()});
@@ -365,16 +385,19 @@ const tick=setInterval(()=>{if(!cfg||$('dash').classList.contains('hidden'))retu
 
 const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
 (async()=>{
-  const local=load();
+  const u=new URL(location.href),uc=u.searchParams.get('code');
+  if(uc){localStorage.setItem(CKEY,uc.trim().toUpperCase());u.searchParams.delete('code');history.replaceState(null,'',u)}
+  const local=load(),code=localStorage.getItem(CKEY);
+  if(!code){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
   try{
-    const r=await fetchProfile();
+    const r=await fetchProfile(code);
     if(r.body.status==='ok'){cfg=r.body.profile;save(cfg);show();return}
-    if(r.body.status==='empty'){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
+    if(r.code===404){localStorage.removeItem(CKEY);localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
     throw new Error('server');
   }catch(x){
     // بدون اتصال: نعرض آخر نسخة محفوظة على الجهاز (للقراءة فقط)
     if(local&&local.date&&local.time&&local.duty>0){cfg=local;show();return}
-    cfg=null;chipSync();only('setup');
+    $('boot').textContent='تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح الصفحة.';
   }
 })();
 
