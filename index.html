@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جدول دوامي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, like a duty officer's board; facts first, no decoration.
+   IDEA: the guard-room roster board: a status plate, a countdown, a month sheet.
+   PICTURE: the live status plate with a large countdown and a progress bar of the current watch.
+   COLOUR and TYPE: sand field, olive-black ink, signal orange for duty, olive for rest; Noto Kufi for figures and titles, Plex Arabic for text.
+   LAYOUT: one column on phones: plate, next shifts, rest days, month sheet; two columns above 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#efe8d8,#12150f);--card:light-dark(#fbf8f0,#1c2018);--ink:light-dark(#1b241c,#ebe5d4);
+--mute:light-dark(#5f665a,#a3a893);--line:light-dark(#d9d0bb,#2f3529);
+--duty:light-dark(#c2410c,#f2783d);--dutybg:light-dark(#fde3d3,#3f1f10);
+--rest:light-dark(#3f5a36,#9cbf8a);--restbg:light-dark(#e1e8d3,#1f2a1a);--plate:light-dark(#1f2a1f,#0b0d09);--plateink:#f3eddc}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Noto Kufi Arabic","IBM Plex Sans Arabic",sans-serif}
+h1{font-size:clamp(26px,6vw,36px);line-height:1.1;margin:0}
+h2{font-size:19px;margin:0 0 12px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500}
+.btn.main{background:var(--duty);border-color:var(--duty);color:#fff;font-weight:700;width:100%;font-size:17px;min-height:52px}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--duty);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.grid{display:grid;gap:16px}
+@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start}}
+/* form */
+form .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+label{display:block;font-weight:500;margin-bottom:6px;font-size:15px}
+input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.err{color:var(--duty);font-weight:500;min-height:1.4em;margin:6px 0}
+/* plate */
+.plate{background:var(--plate);color:var(--plateink);border-radius:22px;padding:22px 20px;position:relative;overflow:hidden}
+.plate .tag{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1)}
+.dot{width:10px;height:10px;border-radius:50%;background:currentColor}
+.plate.on .tag{color:#ff9a63}.plate.off .tag{color:#b9d8a6}
+.plate.on .dot{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.plate.on .dot{animation:none}}
+.cd{font-size:clamp(40px,12vw,64px);line-height:1.05;margin:14px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cdl{opacity:.75;font-size:15px}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.12);margin:18px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:#ff9a63}
+.plate.off .bar i{background:#b9d8a6}
+.pfoot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;opacity:.85}
+.today{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;opacity:.9}
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.tm{font-family:"Noto Kufi Arabic",sans-serif;font-weight:800;font-size:20px;white-space:nowrap;color:var(--duty);grid-row:span 2;align-self:center;min-width:5.2em}
+.dd{font-weight:500}.hh{color:var(--mute);font-size:13px}
+.rests{display:flex;flex-wrap:wrap;gap:8px}
+.rd{background:var(--restbg);color:var(--rest);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.35}
+.rd b{display:block;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stat{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
+.stat .num{font-size:24px;font-weight:800;display:block;line-height:1.2}
+.stat span{font-size:13px;color:var(--mute)}
+/* calendar */
+.calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.calh .t{text-align:center;flex:1}
+.calh .t b{display:block;font-family:"Noto Kufi Arabic",sans-serif;font-size:19px}
+.calh .t span{font-size:13px;color:var(--mute)}
+.nav{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:20px;flex:none}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wk div{text-align:center;font-size:12px;color:var(--mute);padding-bottom:4px}
+.day{border:1px solid transparent;border-radius:10px;min-height:64px;padding:5px 3px;background:var(--restbg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit}
+.day.pad{visibility:hidden}
+.day .g{font-weight:700;font-size:16px;line-height:1.2}
+.day .h{font-size:11px;color:var(--mute);line-height:1.2}
+.day .s{font-size:10.5px;font-weight:700;color:var(--duty);line-height:1.2;white-space:nowrap;margin-top:auto}
+.day.duty{background:var(--dutybg)}
+.day.duty .g{color:var(--duty)}
+.day.now{border-color:var(--ink);border-width:2px}
+.day.sel{outline:3px solid var(--duty);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:12px 0 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:5px}
+.det{margin-top:14px;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:15px}
+.det b{font-family:"Noto Kufi Arabic",sans-serif}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.qrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1fr);gap:8px}
+#qG.qrow{grid-template-columns:1fr}
+select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
+.qres{margin-top:14px;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.6}
+.qres.on{background:var(--dutybg)}.qres.off{background:var(--restbg)}
+.qres .big{font-family:"Noto Kufi Arabic",sans-serif;font-weight:800;font-size:22px;display:block;margin-bottom:4px}
+.qres.on .big{color:var(--duty)}.qres.off .big{color:var(--rest)}
+.yctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.ym{margin-top:18px}
+.yseg{border:1px solid var(--line);border-radius:14px;padding:4px 14px 12px;margin-top:12px}
+.yseg summary{cursor:pointer;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 0;list-style-position:inside}
+.yseg summary b{font-family:"Noto Kufi Arabic",sans-serif;font-size:17px}
+.yseg summary span{color:var(--mute);font-size:14px}
+.ym h3{font-family:"Noto Kufi Arabic",sans-serif;font-size:16px;margin:0 0 6px;padding:8px 12px;background:var(--bg);border-radius:10px;display:flex;justify-content:space-between;gap:8px}
+.ym h3 span{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:500;font-size:13px;color:var(--mute)}
+.yl{list-style:none;margin:0;padding:0;display:grid;gap:0 18px}
+@media(min-width:760px){.yl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.yl li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:2px 10px;padding:9px 4px;border-bottom:1px solid var(--line);align-items:center}
+.yl .n{color:var(--mute);font-size:13px;grid-row:span 2;text-align:center}
+.yl .a{font-weight:500}.yl .b{font-size:13px;color:var(--mute)}
+.yl .t{grid-row:span 2;font-weight:700;color:var(--duty);white-space:nowrap;font-size:14px;text-align:end}
+.hidden{display:none!important}
+.small{font-size:13px;color:var(--mute);margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>جدول دوامي</h1><p class="sub" id="who">احسب مناوباتك بالتاريخ الميلادي والهجري</p></div>
+  <button class="btn hidden" id="editBtn" type="button">تعديل البيانات</button>
+</header>
+
+<section id="setup" class="card" style="max-width:560px">
+  <h2>بياناتك</h2>
+  <form id="f" novalidate>
+    <div style="margin-bottom:14px"><label for="nm">الاسم (اختياري)</label><input id="nm" maxlength="40" placeholder="مثال: أبو فهد"></div>
+    <div class="row">
+      <div><label for="sd">تاريخ استلام معروف</label><input id="sd" type="date" required></div>
+      <div><label for="st">وقت الاستلام</label><input id="st" type="time" required value="06:00"></div>
+    </div>
+    <p class="hint" style="margin:-6px 0 14px">أي استلام تعرف تاريخه بالضبط، سابق أو قادم. المنصة تحسب ما قبله وما بعده.</p>
+    <div style="margin-bottom:14px"><label for="dh">مدة الاستلام (بالساعات)</label><input id="dh" type="number" inputmode="decimal" min="1" max="96" step="0.5" value="6">
+      <div class="chips" data-for="dh"><button type="button" class="chip" data-v="6">6 ساعات</button><button type="button" class="chip" data-v="8">8</button><button type="button" class="chip" data-v="12">12</button><button type="button" class="chip" data-v="24">24</button></div></div>
+    <div style="margin-bottom:8px"><label for="rh">مدة الراحة بعد التسليم (بالساعات)</label><input id="rh" type="number" inputmode="decimal" min="0" max="720" step="0.5" value="48">
+      <div class="chips" data-for="rh"><button type="button" class="chip" data-v="48">48 ساعة</button><button type="button" class="chip" data-v="72">72 ساعة</button><button type="button" class="chip" data-v="24">24</button><button type="button" class="chip" data-v="96">96</button></div>
+      <p class="hint">من وقت التسليم إلى وقت الاستلام التالي.</p></div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn main" type="submit">احسب جدولي</button>
+    <p class="small">تُحفظ بياناتك على جهازك فقط، ولا تُرسل لأي جهة.</p>
+  </form>
+</section>
+
+<main id="dash" class="hidden">
+  <div class="grid two">
+    <div class="grid">
+      <section class="plate" id="plate" aria-live="polite">
+        <span class="tag"><i class="dot"></i><span id="pTag"></span></span>
+        <div class="cd num" id="pCd"></div>
+        <div class="cdl" id="pCdl"></div>
+        <div class="bar"><i id="pBar"></i></div>
+        <div class="pfoot"><span id="pA"></span><span id="pB"></span></div>
+        <div class="today" id="pToday"></div>
+      </section>
+      <section class="card" id="q">
+        <h2>استعلام</h2>
+        <p class="hint" style="margin:-6px 0 12px">اختر تاريخاً لتعرف هل عندك استلام فيه أم راحة.</p>
+        <div class="seg" role="tablist"><button type="button" class="chip" id="qmH" aria-pressed="true">هجري</button><button type="button" class="chip" id="qmG" aria-pressed="false">ميلادي</button></div>
+        <div id="qH" class="qrow"><select id="qd" aria-label="اليوم"></select><select id="qm" aria-label="الشهر"></select><select id="qy" aria-label="السنة"></select></div>
+        <div id="qG" class="qrow hidden"><input id="qgd" type="date" aria-label="التاريخ الميلادي"></div>
+        <button class="btn main" id="qGo" type="button" style="margin-top:12px">استعلم</button>
+        <div class="qres hidden" id="qRes" aria-live="polite"></div>
+      </section>
+      <section class="card"><h2>استلاماتك القادمة</h2><ul class="list" id="next"></ul></section>
+      <section class="card"><h2>أيام الراحة الكاملة القادمة</h2><p class="hint" style="margin:-6px 0 12px">أيام لا يقع فيها أي جزء من استلام.</p><div class="rests" id="rests"></div></section>
+    </div>
+    <section class="card">
+      <div class="calh">
+        <button class="nav" id="prev" type="button" aria-label="الشهر السابق">›</button>
+        <div class="t"><b id="mG"></b><span id="mH"></span></div>
+        <button class="nav" id="nxt" type="button" aria-label="الشهر التالي">‹</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b class="num" id="sN"></b><span>استلام</span></div>
+        <div class="stat"><b class="num" id="sH"></b><span>ساعة دوام</span></div>
+        <div class="stat"><b class="num" id="sR"></b><span>يوم راحة كامل</span></div>
+      </div>
+      <div class="wk"><div>أحد</div><div>إثنين</div><div>ثلاثاء</div><div>أربعاء</div><div>خميس</div><div>جمعة</div><div>سبت</div></div>
+      <div class="days" id="days"></div>
+      <div class="legend"><span><i style="background:var(--dutybg);border:1px solid var(--duty)"></i>يوم فيه استلام</span><span><i style="background:var(--restbg)"></i>راحة</span><span><i style="border:2px solid var(--ink)"></i>اليوم</span></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="tdy" type="button">العودة لهذا الشهر</button></div>
+      <div class="det" id="det"></div>
+    </section>
+  </div>
+  <section class="card" id="yr" style="margin-top:16px">
+    <h2>كل الاستلامات</h2>
+    <p class="hint" style="margin:-6px 0 10px">من السبت القادم حتى نهاية السنة الهجرية الحالية، ثم كل سنة هجرية تالية كاملة. اضغط على عنوان أي فترة لفتحها أو طيّها.</p>
+    <div class="yctl"><button type="button" class="btn" id="yCopy">نسخ كل القائمة</button></div>
+    <div id="yList"></div>
+    <button type="button" class="btn" id="yMore" style="margin-top:14px;width:100%">عرض سنة إضافية</button>
+  </section>
+</main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const H=3600e3, DAY=864e5, KEY='duty-roster-v1';
+const fG=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const fGs=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+const fGm=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric'});
+const fHj=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+const fHm=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{month:'long',year:'numeric'});
+const fHd=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric'});
+const fT=new Intl.DateTimeFormat('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',hour12:true});
+const hj=d=>fHj.format(d).replace(/\s*هـ$/,'')+' هـ';
+const hd=d=>fHd.format(d).replace(/[^\d]/g,'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cfg=null, view=null, sel=null;
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
+function anchor(){const [y,m,d]=cfg.date.split('-').map(Number);const [hh,mm]=cfg.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm).getTime()}
+function cyc(){return (cfg.duty+cfg.rest)*H}
+function shift(k){const s=anchor()+k*cyc();return {s,e:s+cfg.duty*H}}
+function idx(t){return Math.floor((t-anchor())/cyc())}
+function shiftsIn(a,b){const out=[];for(let k=idx(a-cfg.duty*H);;k++){const x=shift(k);if(x.s>=b)break;if(x.e>a)out.push(x)}return out}
+function dur(ms){ms=Math.max(0,ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/H),m=Math.floor(ms%H/6e4),s=Math.floor(ms%6e4/1e3);
+  const p=n=>String(n).padStart(2,'0');return (d?d+'ي ':'')+p(h)+':'+p(m)+':'+p(s)}
+function durWords(ms){const h=Math.round(ms/H);const d=Math.floor(h/24),r=h%24;return (d?d+' يوم':'')+(d&&r?' و':'')+(r?r+' ساعة':'')||'أقل من ساعة'}
+function dayStart(t){const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()}
+function addDays(t,n){const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n).getTime()}
+function range(x){const sameDay=dayStart(x.s)===dayStart(x.e-1);return fT.format(x.s)+' إلى '+fT.format(x.e)+(sameDay?'':' (اليوم التالي)')}
+
+function plate(){
+  const now=Date.now(),k=idx(now),cur=shift(k),on=now<cur.e,nx=shift(k+1);
+  const pl=$('plate');pl.className='plate '+(on?'on':'off');
+  if(on){$('pTag').textContent='على رأس العمل الآن';$('pCd').textContent=dur(cur.e-now);$('pCdl').textContent='متبقي على التسليم';
+    $('pBar').style.width=((now-cur.s)/(cur.e-cur.s)*100)+'%';$('pA').textContent='استلمت '+fT.format(cur.s);$('pB').textContent='تسلّم '+fT.format(cur.e);}
+  else{$('pTag').textContent='في راحة';$('pCd').textContent=dur(nx.s-now);$('pCdl').textContent='متبقي على الاستلام القادم';
+    $('pBar').style.width=((now-cur.e)/(nx.s-cur.e)*100)+'%';$('pA').textContent='سلّمت '+fT.format(cur.e)+' '+fGs.format(cur.e);$('pB').textContent='تستلم '+fT.format(nx.s)+' '+fGs.format(nx.s);}
+  $('pToday').textContent='اليوم: '+fG.format(now)+' · '+hj(now);
+}
+function nextList(){
+  const now=Date.now();let k=idx(now);if(now>=shift(k).e)k++;
+  $('next').innerHTML=[0,1,2,3,4,5].map(i=>{const x=shift(k+i);const tag=i===0&&now>=x.s?' · الحالي':'';
+    return `<li><span class="tm">${esc(fT.format(x.s))}</span><span class="dd">${esc(fGs.format(x.s)+tag)}</span><span class="hh">${esc(hj(x.s)+' · '+range(x))}</span></li>`}).join('');
+  const rs=[];let d=addDays(dayStart(now),1);for(let i=0;i<120&&rs.length<8;i++,d=addDays(d,1)){if(!shiftsIn(d,addDays(d,1)).length)rs.push(d)}
+  $('rests').innerHTML=rs.length?rs.map(t=>`<div class="rd"><b>${esc(fGs.format(t))}</b>${esc(hj(t))}</div>`).join(''):'<p class="hint">لا توجد أيام راحة كاملة قريبة، لأن مدة راحتك أقل من يوم كامل بين استلامين.</p>';
+}
+function cal(){
+  const y=view.getFullYear(),m=view.getMonth(),first=new Date(y,m,1).getTime(),last=new Date(y,m+1,0).getTime(),end=addDays(last,1);
+  $('mG').textContent=fGm.format(first);
+  const h1=fHm.format(first).replace(/\s*هـ$/,''),h2=fHm.format(last).replace(/\s*هـ$/,'');$('mH').textContent=(h1===h2?h1:h1+' / '+h2)+' هـ';
+  const today=dayStart(Date.now()),pad=new Date(first).getDay();let html='',n=0,hrs=0,rd=0;
+  for(let i=0;i<pad;i++)html+='<div class="day pad" aria-hidden="true"></div>';
+  for(let d=first;d<end;d=addDays(d,1)){
+    const sh=shiftsIn(d,addDays(d,1));const starts=sh.filter(x=>x.s>=d);if(!sh.length)rd++;
+    const cls='day'+(sh.length?' duty':'')+(d===today?' now':'')+(d===sel?' sel':'');
+    const lab=starts.length?fT.format(starts[0].s):(sh.length?'تكملة':'');
+    html+=`<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(fG.format(d)+(sh.length?'، يوم دوام':'، راحة'))}"><span class="g">${new Date(d).getDate()}</span><span class="h">${esc(hd(d))}</span><span class="s">${esc(lab)}</span></button>`;
+  }
+  $('days').innerHTML=html;
+  for(const x of shiftsIn(first,end)){if(x.s>=first){n++;}hrs+=(Math.min(x.e,end)-Math.max(x.s,first))/H}
+  $('sN').textContent=n;$('sH').textContent=Math.round(hrs*10)/10;$('sR').textContent=rd;
+  details();
+}
+function details(){
+  const d=sel??dayStart(Date.now());const sh=shiftsIn(d,addDays(d,1));
+  const head=`<b>${esc(fG.format(d))}</b><br>${esc(hj(d))}<br>`;
+  $('det').innerHTML=head+(sh.length?sh.map(x=>'<span style="color:var(--duty);font-weight:700">دوام: '+esc(range(x))+'</span>').join('<br>'):'<span style="color:var(--rest);font-weight:700">راحة طوال اليوم</span>');
+}
+function show(){
+  $('setup').classList.add('hidden');$('dash').classList.remove('hidden');$('editBtn').classList.remove('hidden');
+  $('who').textContent=(cfg.name?cfg.name+' · ':'')+'استلام '+cfg.duty+' ساعات، راحة '+cfg.rest+' ساعة';
+  const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;plate();nextList();cal();yRun();
+}
+function edit(){
+  $('dash').classList.add('hidden');$('setup').classList.remove('hidden');$('editBtn').classList.add('hidden');
+  if(cfg){$('nm').value=cfg.name||'';$('sd').value=cfg.date;$('st').value=cfg.time;$('dh').value=cfg.duty;$('rh').value=cfg.rest}
+  chipSync();
+}
+function chipSync(){for(const g of document.querySelectorAll('.chips')){const v=$(g.dataset.for).value;for(const c of g.children)c.setAttribute('aria-pressed',String(c.dataset.v===v))}}
+
+document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;$(g.dataset.for).value=c.dataset.v;chipSync()}));
+['dh','rh'].forEach(id=>$(id).addEventListener('input',chipSync));
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const c={name:$('nm').value.trim(),date:$('sd').value,time:$('st').value,duty:parseFloat($('dh').value),rest:parseFloat($('rh').value)};
+  let msg='';if(!c.date)msg='اختر تاريخ الاستلام.';else if(!c.time)msg='اختر وقت الاستلام.';
+  else if(!(c.duty>0&&c.duty<=96))msg='مدة الاستلام يجب أن تكون بين 1 و96 ساعة.';else if(!(c.rest>=0&&c.rest<=720))msg='مدة الراحة غير صحيحة.';
+  $('err').textContent=msg;if(msg)return;cfg=c;save(c);show();scrollTo({top:0});
+});
+$('editBtn').addEventListener('click',edit);
+$('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);sel=null;cal()});
+$('nxt').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);sel=null;cal()});
+$('tdy').addEventListener('click',()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;cal()});
+$('days').addEventListener('click',e=>{const b=e.target.closest('.day[data-d]');if(!b)return;sel=Number(b.dataset.d);cal()});
+
+// ---- استعلام ----
+const HM=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+const fHp=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'});
+function hParts(t){const o={};for(const p of fHp.formatToParts(t))if(p.type!=='literal')o[p.type]=parseInt(p.value,10);return {d:o.day,m:o.month,y:o.year}}
+function fromHijri(y,m,d){const est=new Date(622,6,16+Math.round((y-1)*354.367+(m-1)*29.5306+d-1)).getTime();
+  for(let i=-40;i<=40;i++){const t=addDays(dayStart(est),i),p=hParts(t);if(p.y===y&&p.m===m&&p.d===d)return t}return null}
+let qMode='H';
+function qInit(){const p=hParts(Date.now());
+  $('qd').innerHTML=Array.from({length:30},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+  $('qm').innerHTML=HM.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+  $('qy').innerHTML=Array.from({length:21},(_,i)=>p.y-5+i).map(y=>`<option value="${y}">${y} هـ</option>`).join('');
+  $('qd').value=p.d;$('qm').value=p.m;$('qy').value=p.y;const n=new Date();$('qgd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}
+function qSet(m){qMode=m;$('qmH').setAttribute('aria-pressed',String(m==='H'));$('qmG').setAttribute('aria-pressed',String(m==='G'));
+  $('qH').classList.toggle('hidden',m!=='H');$('qG').classList.toggle('hidden',m!=='G');$('qRes').classList.add('hidden')}
+function qRun(){const r=$('qRes');let d;
+  if(qMode==='H'){const y=+$('qy').value,m=+$('qm').value,dd=+$('qd').value;d=fromHijri(y,m,dd);
+    if(d==null){r.className='qres off';r.innerHTML=`<span class="big">تاريخ غير موجود</span>شهر ${esc(HM[m-1])} ${y} هـ عدد أيامه 29 يوماً حسب تقويم أم القرى.`;return}}
+  else{const v=$('qgd').value;if(!v){r.className='qres off';r.innerHTML='<span class="big">اختر تاريخاً</span>';return}
+    const [y,m,dd]=v.split('-').map(Number);d=new Date(y,m-1,dd).getTime()}
+  const end=addDays(d,1),sh=shiftsIn(d,end);
+  const head=`${esc(fG.format(d))}<br>${esc(hj(d))}<br>`;
+  if(sh.length){r.className='qres on';r.innerHTML=`<span class="big">عندك استلام</span>`+head+sh.map(x=>'<b>'+(x.s<d?'استلام بدأ في اليوم السابق: ':'الدوام: ')+esc(range(x))+'</b>').join('<br>')}
+  else{let k1=idx(d);if(shift(k1).e>d)k1--;let k2=idx(end);if(shift(k2).s<end)k2++;const a=shift(k1),b=shift(k2);
+    r.className='qres off';r.innerHTML=`<span class="big">يوم راحة</span>`+head+
+    `آخر تسليم قبله: ${esc(fT.format(a.e)+' '+fGs.format(a.e))}<br>أول استلام بعده: ${esc(fT.format(b.s)+' '+fGs.format(b.s)+' · '+hj(b.s))}`}
+}
+qInit();
+$('qmH').addEventListener('click',()=>qSet('H'));$('qmG').addEventListener('click',()=>qSet('G'));
+$('qGo').addEventListener('click',qRun);
+
+// ---- كل استلامات السنة ----
+const fGd=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+const fW=new Intl.DateTimeFormat('ar-SA',{weekday:'long'});
+const GM=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+let yText='',yExtra=2;
+function shiftsFrom(a,b){const out=[];for(let k=idx(a);;k++){const x=shift(k);if(x.s>=b)break;if(x.s>=a)out.push(x)}return out}
+function satStart(){const t=dayStart(Date.now()),w=new Date(t).getDay();return addDays(t,(6-w+7)%7)}
+function yRun(){if(!cfg)return;
+  const a0=satStart(),hy=hParts(a0).y,segs=[{a:a0,b:fromHijri(hy+1,1,1),t:`من السبت حتى نهاية ${hy} هـ`}];
+  for(let i=1;i<=yExtra;i++)segs.push({a:fromHijri(hy+i,1,1),b:fromHijri(hy+i+1,1,1),t:`سنة ${hy+i} هـ كاملة`});
+  let n=0;const txt=[`جدول الاستلامات`+(cfg.name?' - '+cfg.name:''),`استلام ${cfg.duty} ساعات، راحة ${cfg.rest} ساعة`];
+  $('yList').innerHTML=segs.map((s,si)=>{if(s.a==null||s.b==null)return '';const sh=shiftsFrom(s.a,s.b);
+    const groups=[];for(const x of sh){const m=hParts(x.s).m;let g=groups[groups.length-1];if(!g||g.m!==m){g={m,l:[]};groups.push(g)}g.l.push(x)}
+    const rng=`${fGd.format(s.a)} (${hj(s.a)}) إلى ${fGd.format(addDays(s.b,-1))} (${hj(addDays(s.b,-1))})`;
+    txt.push('','==== '+s.t+' ('+sh.length+' استلام) ====',rng);
+    return `<details class="yseg"${si===0?' open':''}><summary><b>${esc(s.t)}</b><span>${sh.length} استلام · ${Math.round(sh.length*cfg.duty*10)/10} ساعة</span></summary><p class="hint">${esc(rng)}</p>`+
+      groups.map(g=>{const mn=HM[g.m-1];txt.push(`— ${mn} (${g.l.length}) —`);
+      return `<div class="ym"><h3>${esc(mn)}<span>${g.l.length} استلام</span></h3><ul class="yl">`+g.l.map(x=>{n++;
+        const w=fW.format(x.s),gd=fGd.format(x.s),hd2=hj(x.s),tm=fT.format(x.s)+' - '+fT.format(x.e);
+        txt.push(`${n}. ${w} ${hd2} | ${gd} | ${tm}`);
+        return `<li><span class="n">${n}</span><span class="a">${esc(w+' '+hd2)}</span><span class="t">${esc(tm)}</span><span class="b">${esc(gd)}</span></li>`}).join('')+'</ul></div>'}).join('')+'</details>'}).join('');
+  yText=txt.join('\n');
+}
+$('yMore').addEventListener('click',()=>{yExtra++;yRun()});
+$('yCopy').addEventListener('click',async()=>{const b=$('yCopy');try{await navigator.clipboard.writeText(yText);b.textContent='تم النسخ ✓'}catch(e){b.textContent='تعذّر النسخ'}setTimeout(()=>b.textContent='نسخ كل القائمة',2000)});
+
+let lastDay=dayStart(Date.now());
+const tick=setInterval(()=>{if(!cfg||$('dash').classList.contains('hidden'))return;plate();const d=dayStart(Date.now());if(d!==lastDay){lastDay=d;nextList();cal()}else if(new Date().getSeconds()===0)nextList()},1000);
+
+const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+cfg=load();
+if(cfg&&cfg.date&&cfg.time&&cfg.duty>0)show();else{cfg=null;chipSync()}
+}
+</script>
+</body>
+</html>
