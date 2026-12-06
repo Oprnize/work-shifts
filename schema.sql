@@ -1,31 +1,79 @@
--- جدول دوامي: حساب بالإيميل لكل شخص، ولكل حساب جدول واحد بياناته الأولية تُدخل مرة واحدة ولا تُعدّل.
+-- جدول دوامي: حساب برقم الجوال ورمز سري، جدول واحد لكل حساب، واشتراك بتاريخ انتهاء.
 CREATE TABLE IF NOT EXISTS users (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  email       VARCHAR(190) NOT NULL,
-  pass_hash   VARCHAR(255) NOT NULL,          -- password_hash() وليس كلمة المرور نفسها
-  created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  phone       CHAR(10)     NOT NULL,          -- بصيغة 05XXXXXXXX
+  pin_hash    VARCHAR(255) NOT NULL,          -- password_hash() وليس الرمز نفسه
+  expires_at  DATETIME     NOT NULL,          -- نهاية الاشتراك (توقيت الرياض)
+  created_at  DATETIME     NOT NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_email (email)
+  UNIQUE KEY uq_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS profiles (
-  user_id      INT UNSIGNED NOT NULL,          -- جدول واحد فقط لكل حساب
+  user_id      INT UNSIGNED NOT NULL,          -- جدول واحد فقط لكل حساب، INSERT فقط
   name         VARCHAR(40)  NOT NULL DEFAULT '',
-  anchor_date  DATE         NOT NULL,          -- تاريخ استلام معروف
-  anchor_time  TIME         NOT NULL,          -- وقت الاستلام
-  duty_hours   DECIMAL(5,1) NOT NULL,          -- مدة الاستلام بالساعات
-  rest_hours   DECIMAL(5,1) NOT NULL,          -- مدة الراحة بالساعات
-  created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  anchor_date  DATE         NOT NULL,
+  anchor_time  TIME         NOT NULL,
+  duty_hours   DECIMAL(5,1) NOT NULL,
+  rest_hours   DECIMAL(5,1) NOT NULL,
+  created_at   DATETIME     NOT NULL,
   PRIMARY KEY (user_id),
   CONSTRAINT fk_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- للحد من محاولات الدخول والتسجيل المتكررة
+-- أكواد مجانية تُستخدم مرة واحدة
+CREATE TABLE IF NOT EXISTS codes (
+  code        VARCHAR(16)  NOT NULL,
+  days        SMALLINT UNSIGNED NOT NULL,
+  note        VARCHAR(60)  NOT NULL DEFAULT '',
+  created_at  DATETIME     NOT NULL,
+  used_by     INT UNSIGNED NULL,
+  used_at     DATETIME     NULL,
+  PRIMARY KEY (code),
+  CONSTRAINT fk_code_user FOREIGN KEY (used_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- سجل التمديدات (من اللوحة أو بكود)
+CREATE TABLE IF NOT EXISTS extensions (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  days        SMALLINT UNSIGNED NOT NULL,
+  source      VARCHAR(20)  NOT NULL,          -- admin أو code:XXXX
+  new_expiry  DATETIME     NOT NULL,
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_user (user_id),
+  CONSTRAINT fk_ext_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- اشتراكات إشعارات المتصفح
+CREATE TABLE IF NOT EXISTS push_subs (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  endpoint    VARCHAR(700) NOT NULL,
+  ep_hash     CHAR(64)     NOT NULL,
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_ep (ep_hash),
+  KEY ix_user (user_id),
+  CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- تنبيهات أُرسلت، حتى لا يتكرر التنبيه لنفس الاستلام
+CREATE TABLE IF NOT EXISTS push_sent (
+  user_id     INT UNSIGNED NOT NULL,
+  shift_start DATETIME     NOT NULL,
+  sent_at     DATETIME     NOT NULL,
+  PRIMARY KEY (user_id, shift_start),
+  CONSTRAINT fk_sent_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- للحد من المحاولات المتكررة
 CREATE TABLE IF NOT EXISTS attempts (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  ip_hash     CHAR(64)    NOT NULL,
-  kind        VARCHAR(10) NOT NULL,            -- login أو register
-  created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  key_hash    CHAR(64)    NOT NULL,
+  kind        VARCHAR(10) NOT NULL,
+  created_at  DATETIME    NOT NULL,
   PRIMARY KEY (id),
-  KEY ix_ip (ip_hash, kind, created_at)
+  KEY ix_key (key_hash, kind, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
