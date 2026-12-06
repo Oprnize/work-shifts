@@ -41,6 +41,8 @@ input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line)
 .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.warn{background:var(--dutybg);border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 10px}
+.ok{display:flex;gap:8px;align-items:center;font-weight:500}.ok input{width:22px;min-height:22px}
 .err{color:var(--duty);font-weight:500;min-height:1.4em;margin:6px 0}
 /* plate */
 .plate{background:var(--plate);color:var(--plateink);border-radius:22px;padding:22px 20px;position:relative;overflow:hidden}
@@ -121,10 +123,9 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 <div class="wrap">
 <header>
   <div><h1>جدول دوامي</h1><p class="sub" id="who">احسب مناوباتك بالتاريخ الميلادي والهجري</p></div>
-  <button class="btn hidden" id="editBtn" type="button">تعديل البيانات</button>
 </header>
 
-<section id="setup" class="card" style="max-width:560px">
+<section id="setup" class="card hidden" style="max-width:560px">
   <h2>بياناتك</h2>
   <form id="f" novalidate>
     <div style="margin-bottom:14px"><label for="nm">الاسم (اختياري)</label><input id="nm" maxlength="40" placeholder="مثال: أبو فهد"></div>
@@ -138,13 +139,17 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <div style="margin-bottom:8px"><label for="rh">مدة الراحة بعد التسليم (بالساعات)</label><input id="rh" type="number" inputmode="decimal" min="0" max="720" step="0.5" value="48">
       <div class="chips" data-for="rh"><button type="button" class="chip" data-v="48">48 ساعة</button><button type="button" class="chip" data-v="72">72 ساعة</button><button type="button" class="chip" data-v="24">24</button><button type="button" class="chip" data-v="96">96</button></div>
       <p class="hint">من وقت التسليم إلى وقت الاستلام التالي.</p></div>
+    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط ولا يمكن تعديلها بعد الحفظ، وبعدها يُقفل الجدول فلا يمكن تعديله ولا إنشاء جدول آخر.</p>
+    <label class="ok"><input type="checkbox" id="cf"> تأكدت أن التاريخ والوقت والمدد صحيحة</label>
     <p class="err" id="err" role="alert"></p>
-    <button class="btn main" type="submit">احسب جدولي</button>
-    <p class="small">تُحفظ بياناتك على جهازك فقط، ولا تُرسل لأي جهة.</p>
+    <button class="btn main" type="submit" id="go">احسب جدولي واحفظه</button>
   </form>
 </section>
 
+<p id="boot" class="hint" style="text-align:center">جاري التحميل…</p>
+
 <main id="dash" class="hidden">
+
   <div class="grid two">
     <div class="grid">
       <section class="plate" id="plate" aria-live="polite">
@@ -198,7 +203,7 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 <script>
 {
 const $=id=>document.getElementById(id);
-const H=3600e3, DAY=864e5, KEY='duty-roster-v1';
+const H=3600e3, DAY=864e5, KEY='duty-roster-v1', API='api.php';
 const fG=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fGs=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'});
 const fGm=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric'});
@@ -264,26 +269,36 @@ function details(){
   $('det').innerHTML=head+(sh.length?sh.map(x=>'<span style="color:var(--duty);font-weight:700">دوام: '+esc(range(x))+'</span>').join('<br>'):'<span style="color:var(--rest);font-weight:700">راحة طوال اليوم</span>');
 }
 function show(){
-  $('setup').classList.add('hidden');$('dash').classList.remove('hidden');$('editBtn').classList.remove('hidden');
+  only('dash');
   $('who').textContent=(cfg.name?cfg.name+' · ':'')+'استلام '+cfg.duty+' ساعات، راحة '+cfg.rest+' ساعة';
   const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;plate();nextList();cal();yRun();
 }
-function edit(){
-  $('dash').classList.add('hidden');$('setup').classList.remove('hidden');$('editBtn').classList.add('hidden');
-  if(cfg){$('nm').value=cfg.name||'';$('sd').value=cfg.date;$('st').value=cfg.time;$('dh').value=cfg.duty;$('rh').value=cfg.rest}
-  chipSync();
-}
+function only(id){for(const x of ['setup','boot','dash'])$(x).classList.toggle('hidden',x!==id)}
 function chipSync(){for(const g of document.querySelectorAll('.chips')){const v=$(g.dataset.for).value;for(const c of g.children)c.setAttribute('aria-pressed',String(c.dataset.v===v))}}
 
 document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;$(g.dataset.for).value=c.dataset.v;chipSync()}));
 ['dh','rh'].forEach(id=>$(id).addEventListener('input',chipSync));
-$('f').addEventListener('submit',e=>{e.preventDefault();
+$('f').addEventListener('submit',async e=>{e.preventDefault();
   const c={name:$('nm').value.trim(),date:$('sd').value,time:$('st').value,duty:parseFloat($('dh').value),rest:parseFloat($('rh').value)};
   let msg='';if(!c.date)msg='اختر تاريخ الاستلام.';else if(!c.time)msg='اختر وقت الاستلام.';
   else if(!(c.duty>0&&c.duty<=96))msg='مدة الاستلام يجب أن تكون بين 1 و96 ساعة.';else if(!(c.rest>=0&&c.rest<=720))msg='مدة الراحة غير صحيحة.';
-  $('err').textContent=msg;if(msg)return;cfg=c;save(c);show();scrollTo({top:0});
+  else if(!$('cf').checked)msg='أكّد أن البيانات صحيحة، لأنها لا تُعدّل بعد الحفظ.';
+  $('err').textContent=msg;if(msg)return;
+  $('go').disabled=true;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===201&&j.profile){cfg=j.profile;save(cfg);show();scrollTo({top:0});return}
+    if(r.status===409){location.reload();return}
+    $('err').textContent='تعذّر الحفظ، حاول مرة أخرى.';
+  }catch(x){$('err').textContent='تحتاج اتصالاً بالإنترنت لحفظ بياناتك أول مرة.'}
+  finally{$('go').disabled=false}
 });
-$('editBtn').addEventListener('click',edit);
+async function fetchProfile(){
+  const r=await fetch(API,{cache:'no-store'});
+  if(!(r.headers.get('content-type')||'').includes('json'))throw new Error('no-api');
+  return {code:r.status,body:await r.json()};
+}
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);sel=null;cal()});
 $('nxt').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);sel=null;cal()});
 $('tdy').addEventListener('click',()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;cal()});
@@ -349,8 +364,20 @@ let lastDay=dayStart(Date.now());
 const tick=setInterval(()=>{if(!cfg||$('dash').classList.contains('hidden'))return;plate();const d=dayStart(Date.now());if(d!==lastDay){lastDay=d;nextList();cal()}else if(new Date().getSeconds()===0)nextList()},1000);
 
 const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-cfg=load();
-if(cfg&&cfg.date&&cfg.time&&cfg.duty>0)show();else{cfg=null;chipSync()}
+(async()=>{
+  const local=load();
+  try{
+    const r=await fetchProfile();
+    if(r.body.status==='ok'){cfg=r.body.profile;save(cfg);show();return}
+    if(r.body.status==='empty'){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
+    throw new Error('server');
+  }catch(x){
+    // بدون اتصال: نعرض آخر نسخة محفوظة على الجهاز (للقراءة فقط)
+    if(local&&local.date&&local.time&&local.duty>0){cfg=local;show();return}
+    cfg=null;chipSync();only('setup');
+  }
+})();
+
 }
 </script>
 </body>
