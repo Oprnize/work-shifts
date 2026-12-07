@@ -143,6 +143,7 @@ case 'GET notice':    // نص الإشعار، يطلبه service worker عند 
   $u = userRow($uid); $p = $u ? profileRow($uid) : null;
   if (!$u || !$p || strtotime($u['expires_at']) <= time()) out(200, ['title' => settings()['site_name'], 'body' => 'افتح جدولك لمعرفة دوامك القادم.']);
   [$s] = nextShift($p, time());
+  if ($s >= strtotime($u['expires_at'])) out(200, ['title' => settings()['site_name'], 'body' => 'اشتراكك ينتهي قبل استلامك القادم. جدده من «حسابي».']);
   $h = (int)round(($s - time()) / 3600);
   $days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   $tm = date('g:i', $s) . (date('A', $s) === 'AM' ? ' ص' : ' م');

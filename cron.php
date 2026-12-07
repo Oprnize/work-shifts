@@ -5,12 +5,13 @@ require __DIR__ . '/lib.php';
 if (PHP_SAPI !== 'cli' && !hash_equals(cfg()['cron_key'] ?? "\0", (string)($_GET['key'] ?? ''))) { http_response_code(403); exit; }
 
 $db = db(); $now = time(); $lead = (int)settings()['notify_hours'] * 3600;
-$rows = $db->query('SELECT p.*, u.id uid FROM profiles p JOIN users u ON u.id = p.user_id
+$rows = $db->query('SELECT p.*, u.id uid, u.expires_at FROM profiles p JOIN users u ON u.id = p.user_id
                     WHERE u.expires_at > NOW() AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id = u.id)')->fetchAll();
 $sent = 0; $gone = 0;
 foreach ($rows as $p) {
   [$s] = nextShift($p, $now);
   if ($s - $now > $lead) continue;                    // لم يحن وقت التنبيه
+  if ($s >= strtotime($p['expires_at'])) continue;    // الاستلام بعد نهاية الاشتراك: لا تنبيه
   $ins = $db->prepare('INSERT IGNORE INTO push_sent (user_id, shift_start, sent_at) VALUES (?, ?, ?)');
   $ins->execute([$p['uid'], date('Y-m-d H:i:s', $s), now()]);
   if ($ins->rowCount() === 0) continue;               // أُرسل مسبقاً لهذا الاستلام

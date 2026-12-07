@@ -102,6 +102,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .day .g{font-weight:700;font-size:16px;line-height:1.2}
 .day .h{font-size:11px;color:var(--mute);line-height:1.2}
 .day .s{font-size:10.5px;font-weight:700;color:var(--duty);line-height:1.2;white-space:nowrap;margin-top:auto}
+.day.out{opacity:.4;background:repeating-linear-gradient(45deg,transparent 0 6px,var(--line) 6px 7px)}
 .day.duty{background:var(--dutybg)}
 .day.duty .g{color:var(--duty)}
 .day.now{border-color:var(--ink);border-width:2px}
@@ -280,7 +281,11 @@ function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return
 function save(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 function anchor(){const [y,m,d]=cfg.date.split('-').map(Number);const [hh,mm]=cfg.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm).getTime()}
 function cyc(){return (cfg.duty+cfg.rest)*H}
-function shift(k){const s=anchor()+k*cyc();return {s,e:s+cfg.duty*H}}
+// لا يُعرض أي استلام يبدأ بعد نهاية الاشتراك (LIM)
+let LIM=Infinity;
+const out_=t=>t>=LIM;
+const limTxt=()=>fG.format(LIM)+' · '+hj(LIM);
+function shift(k){const s=anchor()+k*cyc();return s>=LIM?{s:Infinity,e:Infinity}:{s,e:s+cfg.duty*H}}
 function idx(t){return Math.floor((t-anchor())/cyc())}
 function shiftsIn(a,b){const out=[];for(let k=idx(a-cfg.duty*H);;k++){const x=shift(k);if(x.s>=b)break;if(x.e>a)out.push(x)}return out}
 function dur(ms){ms=Math.max(0,ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/H),m=Math.floor(ms%H/6e4),s=Math.floor(ms%6e4/1e3);
@@ -295,15 +300,18 @@ function plate(){
   const pl=$('plate');pl.className='plate '+(on?'on':'off');
   if(on){$('pTag').textContent='على رأس العمل الآن';$('pCd').textContent=dur(cur.e-now);$('pCdl').textContent='متبقي على التسليم';
     $('pBar').style.width=((now-cur.s)/(cur.e-cur.s)*100)+'%';$('pA').textContent='استلمت '+fT.format(cur.s);$('pB').textContent='تسلّم '+fT.format(cur.e);}
+  else if(!isFinite(nx.s)){$('pTag').textContent='في راحة';$('pCd').textContent='—';$('pCdl').textContent='لا يوجد استلام قبل نهاية اشتراكك';
+    $('pBar').style.width='0%';$('pA').textContent=isFinite(cur.e)?'سلّمت '+fT.format(cur.e)+' '+fGs.format(cur.e):'';$('pB').textContent='ينتهي اشتراكك '+fGs.format(LIM);}
   else{$('pTag').textContent='في راحة';$('pCd').textContent=dur(nx.s-now);$('pCdl').textContent='متبقي على الاستلام القادم';
     $('pBar').style.width=((now-cur.e)/(nx.s-cur.e)*100)+'%';$('pA').textContent='سلّمت '+fT.format(cur.e)+' '+fGs.format(cur.e);$('pB').textContent='تستلم '+fT.format(nx.s)+' '+fGs.format(nx.s);}
   $('pToday').textContent='اليوم: '+fG.format(now)+' · '+hj(now);
 }
 function nextList(){
   const now=Date.now();let k=idx(now);if(now>=shift(k).e)k++;
-  $('next').innerHTML=[0,1,2,3,4,5].map(i=>{const x=shift(k+i);const tag=i===0&&now>=x.s?' · الحالي':'';
+  const nx6=[0,1,2,3,4,5].map(i=>shift(k+i)).filter(x=>isFinite(x.s));
+  $('next').innerHTML=(nx6.length?'':'<li><span class="dd">لا يوجد استلام قبل نهاية اشتراكك</span></li>')+nx6.map((x,i)=>{const tag=i===0&&now>=x.s?' · الحالي':'';
     return `<li><span class="tm">${esc(fT.format(x.s))}</span><span class="dd">${esc(fGs.format(x.s)+tag)}</span><span class="hh">${esc(hj(x.s)+' · '+range(x))}</span></li>`}).join('');
-  const rs=[];let d=addDays(dayStart(now),1);for(let i=0;i<120&&rs.length<8;i++,d=addDays(d,1)){if(!shiftsIn(d,addDays(d,1)).length)rs.push(d)}
+  const rs=[];let d=addDays(dayStart(now),1);for(let i=0;i<120&&rs.length<8&&addDays(d,1)<=LIM;i++,d=addDays(d,1)){if(!shiftsIn(d,addDays(d,1)).length)rs.push(d)}
   $('rests').innerHTML=rs.length?rs.map(t=>`<div class="rd"><b>${esc(fGs.format(t))}</b>${esc(hj(t))}</div>`).join(''):'<p class="hint">لا توجد أيام راحة كاملة قريبة، لأن مدة راحتك أقل من يوم كامل بين استلامين.</p>';
 }
 function cal(){
@@ -313,7 +321,8 @@ function cal(){
   const today=dayStart(Date.now()),pad=new Date(first).getDay();let html='',n=0,hrs=0,rd=0;
   for(let i=0;i<pad;i++)html+='<div class="day pad" aria-hidden="true"></div>';
   for(let d=first;d<end;d=addDays(d,1)){
-    const sh=shiftsIn(d,addDays(d,1));const starts=sh.filter(x=>x.s>=d);if(!sh.length)rd++;
+    if(out_(d)){html+=`<button type="button" class="day out${d===sel?' sel':''}" data-d="${d}" aria-label="${esc(fG.format(d)+'، خارج مدة الاشتراك')}"><span class="g">${new Date(d).getDate()}</span><span class="h">${esc(hd(d))}</span><span class="s">🔒</span></button>`;continue}
+    const sh=shiftsIn(d,addDays(d,1));const starts=sh.filter(x=>x.s>=d);if(!sh.length&&!out_(addDays(d,1)-1))rd++;
     const cls='day'+(sh.length?' duty':'')+(d===today?' now':'')+(d===sel?' sel':'');
     const lab=starts.length?fT.format(starts[0].s):(sh.length?'تكملة':'');
     html+=`<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(fG.format(d)+(sh.length?'، يوم دوام':'، راحة'))}"><span class="g">${new Date(d).getDate()}</span><span class="h">${esc(hd(d))}</span><span class="s">${esc(lab)}</span></button>`;
@@ -326,6 +335,7 @@ function cal(){
 function details(){
   const d=sel??dayStart(Date.now());const sh=shiftsIn(d,addDays(d,1));
   const head=`<b>${esc(fG.format(d))}</b><br>${esc(hj(d))}<br>`;
+  if(out_(d)){$('det').innerHTML=head+'<span style="font-weight:700">🔒 خارج مدة اشتراكك. جدد اشتراكك لعرض هذا اليوم.</span>';return}
   $('det').innerHTML=head+(sh.length?sh.map(x=>'<span style="color:var(--duty);font-weight:700">دوام: '+esc(range(x))+'</span>').join('<br>'):'<span style="color:var(--rest);font-weight:700">راحة طوال اليوم</span>');
 }
 function show(){
@@ -356,6 +366,7 @@ function route(st){
     $('plans').innerHTML=st.plans.map(p=>'<div class="plan"><b class="num">'+esc(p.price)+' ريال</b>'+esc(p.label)+'</div>').join('');
     $('payT').textContent=st.pay_text;$('waBtn').href=waLink();only('expired');return}
   if(!st.has_profile){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
+  LIM=new Date(st.user.expires_at.replace(' ','T')+'+03:00').getTime();
   cfg=st.profile;save({...cfg,exp:st.user.expires_at});show();
   const left=(new Date(st.user.expires_at.replace(' ','T')+'+03:00')-Date.now())/DAY;
   if(left<5){$('soon').textContent='اشتراكك ينتهي خلال '+Math.max(1,Math.ceil(left))+' يوم. جدده من «حسابي».';$('soon').classList.remove('hidden')}
@@ -458,10 +469,11 @@ function qRun(){const r=$('qRes');let d;
     const [y,m,dd]=v.split('-').map(Number);d=new Date(y,m-1,dd).getTime()}
   const end=addDays(d,1),sh=shiftsIn(d,end);
   const head=`${esc(fG.format(d))}<br>${esc(hj(d))}<br>`;
+  if(out_(d)){r.className='qres off';r.innerHTML=`<span class="big">🔒 خارج مدة اشتراكك</span>`+head+'اشتراكك ينتهي '+esc(limTxt())+'. جدد اشتراكك من «حسابي» لعرض ما بعده.';return}
   if(sh.length){r.className='qres on';r.innerHTML=`<span class="big">عندك استلام</span>`+head+sh.map(x=>'<b>'+(x.s<d?'استلام بدأ في اليوم السابق: ':'الدوام: ')+esc(range(x))+'</b>').join('<br>')}
   else{let k1=idx(d);if(shift(k1).e>d)k1--;let k2=idx(end);if(shift(k2).s<end)k2++;const a=shift(k1),b=shift(k2);
     r.className='qres off';r.innerHTML=`<span class="big">يوم راحة</span>`+head+
-    `آخر تسليم قبله: ${esc(fT.format(a.e)+' '+fGs.format(a.e))}<br>أول استلام بعده: ${esc(fT.format(b.s)+' '+fGs.format(b.s)+' · '+hj(b.s))}`}
+    `آخر تسليم قبله: ${esc(fT.format(a.e)+' '+fGs.format(a.e))}<br>أول استلام بعده: ${isFinite(b.s)?esc(fT.format(b.s)+' '+fGs.format(b.s)+' · '+hj(b.s)):'بعد نهاية اشتراكك'}`}
 }
 qInit();
 $('qmH').addEventListener('click',()=>qSet('H'));$('qmG').addEventListener('click',()=>qSet('G'));
@@ -477,6 +489,9 @@ function satStart(){const t=dayStart(Date.now()),w=new Date(t).getDay();return a
 function yRun(){if(!cfg)return;
   const a0=satStart(),hy=hParts(a0).y,segs=[{a:a0,b:fromHijri(hy+1,1,1),t:`من السبت حتى نهاية ${hy} هـ`}];
   for(let i=1;i<=yExtra;i++)segs.push({a:fromHijri(hy+i,1,1),b:fromHijri(hy+i+1,1,1),t:`سنة ${hy+i} هـ كاملة`});
+  for(const g of segs){if(g.b!=null&&g.b>LIM)g.b=addDays(dayStart(LIM),1)}
+  while(segs.length>1&&segs[segs.length-1].a>=LIM)segs.pop();
+  $('yMore').classList.toggle('hidden',isFinite(LIM));
   let n=0;const txt=[`جدول الاستلامات`+(cfg.name?' - '+cfg.name:''),`استلام ${cfg.duty} ساعات، راحة ${cfg.rest} ساعة`];
   $('yList').innerHTML=segs.map((s,si)=>{if(s.a==null||s.b==null)return '';const sh=shiftsFrom(s.a,s.b);
     const groups=[];for(const x of sh){const m=hParts(x.s).m;let g=groups[groups.length-1];if(!g||g.m!==m){g={m,l:[]};groups.push(g)}g.l.push(x)}
@@ -488,6 +503,7 @@ function yRun(){if(!cfg)return;
         const w=fW.format(x.s),gd=fGd.format(x.s),hd2=hj(x.s),tm=fT.format(x.s)+' - '+fT.format(x.e);
         txt.push(`${n}. ${w} ${hd2} | ${gd} | ${tm}`);
         return `<li><span class="n">${n}</span><span class="a">${esc(w+' '+hd2)}</span><span class="t">${esc(tm)}</span><span class="b">${esc(gd)}</span></li>`}).join('')+'</ul></div>'}).join('')+'</details>'}).join('');
+  if(isFinite(LIM))$('yList').insertAdjacentHTML('beforeend','<p class="hint">🔒 تظهر الاستلامات حتى نهاية اشتراكك ('+esc(limTxt())+') فقط.</p>');
   yText=txt.join('\n');
 }
 $('yMore').addEventListener('click',()=>{yExtra++;yRun()});
@@ -503,7 +519,7 @@ const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padS
   catch(x){
     // بدون اتصال: نعرض آخر نسخة محفوظة على الجهاز (للقراءة فقط)
     // ويُعرض فقط إذا كان الاشتراك المحفوظ معه لم ينتهِ بعد
-    if(local&&local.date&&local.time&&local.duty>0&&local.exp&&new Date(local.exp.replace(' ','T')+'+03:00')>Date.now()){cfg=local;show();return}
+    if(local&&local.date&&local.time&&local.duty>0&&local.exp&&new Date(local.exp.replace(' ','T')+'+03:00')>Date.now()){LIM=new Date(local.exp.replace(' ','T')+'+03:00').getTime();cfg=local;show();return}
     $('boot').textContent='تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح الصفحة.';
   }
 })();
