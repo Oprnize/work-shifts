@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>جدول دوامي</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1f2a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -41,6 +45,20 @@ input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line)
 .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.warn{background:var(--dutybg);border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 10px}
+.ok{display:flex;gap:8px;align-items:center;font-weight:500}.ok input{width:22px;min-height:22px}
+.lnk{background:none;border:0;color:var(--duty);font-weight:700;cursor:pointer;padding:4px;font-size:inherit}
+.crow{display:grid;grid-template-columns:1fr auto;gap:8px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.plan{border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;background:var(--bg)}
+.plan b{display:block;font-family:"Noto Kufi Arabic",sans-serif;font-size:26px;color:var(--duty)}
+.pay{background:var(--restbg);border-radius:12px;padding:10px 12px;font-size:14px}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+.btn.main.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.wa2{margin-top:14px}
+.redeem{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.acc{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.soon{max-width:1100px;margin:0 auto 12px;background:var(--dutybg);border-radius:12px;padding:10px 12px;font-size:14px;text-align:center}
+
 .err{color:var(--duty);font-weight:500;min-height:1.4em;margin:6px 0}
 /* plate */
 .plate{background:var(--plate);color:var(--plateink);border-radius:22px;padding:22px 20px;position:relative;overflow:hidden}
@@ -121,10 +139,10 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 <div class="wrap">
 <header>
   <div><h1>جدول دوامي</h1><p class="sub" id="who">احسب مناوباتك بالتاريخ الميلادي والهجري</p></div>
-  <button class="btn hidden" id="editBtn" type="button">تعديل البيانات</button>
+  <button class="btn hidden" id="acBtn" type="button">حسابي</button>
 </header>
 
-<section id="setup" class="card" style="max-width:560px">
+<section id="setup" class="card hidden" style="max-width:560px">
   <h2>بياناتك</h2>
   <form id="f" novalidate>
     <div style="margin-bottom:14px"><label for="nm">الاسم (اختياري)</label><input id="nm" maxlength="40" placeholder="مثال: أبو فهد"></div>
@@ -138,11 +156,49 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <div style="margin-bottom:8px"><label for="rh">مدة الراحة بعد التسليم (بالساعات)</label><input id="rh" type="number" inputmode="decimal" min="0" max="720" step="0.5" value="48">
       <div class="chips" data-for="rh"><button type="button" class="chip" data-v="48">48 ساعة</button><button type="button" class="chip" data-v="72">72 ساعة</button><button type="button" class="chip" data-v="24">24</button><button type="button" class="chip" data-v="96">96</button></div>
       <p class="hint">من وقت التسليم إلى وقت الاستلام التالي.</p></div>
+    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط ولا يمكن تعديلها بعد الحفظ، ولكل حساب جدول واحد فقط.</p>
+    <label class="ok"><input type="checkbox" id="cf"> تأكدت أن التاريخ والوقت والمدد صحيحة</label>
     <p class="err" id="err" role="alert"></p>
-    <button class="btn main" type="submit">احسب جدولي</button>
-    <p class="small">تُحفظ بياناتك على جهازك فقط، ولا تُرسل لأي جهة.</p>
+    <button class="btn main" type="submit" id="go">احفظ جدولي</button>
   </form>
 </section>
+
+<section id="auth" class="card hidden" style="max-width:460px">
+  <h2 id="aT">تسجيل الدخول</h2>
+  <form id="af" novalidate>
+    <div style="margin-bottom:14px"><label for="ph">رقم الجوال</label><input id="ph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="05XXXXXXXX" required></div>
+    <div style="margin-bottom:8px"><label for="pin">الرمز السري</label><input id="pin" type="password" dir="ltr" autocomplete="current-password" required>
+      <p class="hint" id="pinH" hidden>6 أحرف أو أرقام على الأقل. احفظه جيداً.</p></div>
+    <p class="err" id="aerr" role="alert"></p>
+    <button class="btn main" type="submit" id="aGo">دخول</button>
+  </form>
+  <p class="small" style="text-align:center"><span id="aQ">ما عندك حساب؟</span> <button type="button" class="lnk" id="aSw">سجّل الآن</button></p>
+  <p class="small" id="aTrial" style="text-align:center"></p>
+</section>
+
+<section id="expired" class="card hidden" style="max-width:560px">
+  <h2>انتهى اشتراكك</h2>
+  <p>لتكمل استخدام جدولك اختر باقة وحوّل المبلغ، ثم تواصل معنا على واتساب ونفعّل اشتراكك.</p>
+  <div class="plans" id="plans"></div>
+  <p class="pay" id="payT"></p>
+  <a class="btn main wa" id="waBtn" target="_blank" rel="noopener">تواصل على واتساب للتجديد</a>
+  <div class="redeem"><label for="rc1">عندك كود مجاني؟</label><div class="crow"><input id="rc1" dir="ltr" maxlength="16" autocomplete="off"><button class="btn" id="rg1" type="button">فعّل</button></div><p class="err" id="re1" role="alert"></p></div>
+  <button class="btn" type="button" data-out style="margin-top:8px">تسجيل خروج</button>
+</section>
+
+<section id="acct" class="card hidden" style="max-width:560px">
+  <h2>حسابي</h2>
+  <div class="acc"><span>رقم الجوال</span><b id="acPh" dir="ltr"></b></div>
+  <div class="acc"><span>الاشتراك ينتهي</span><b id="acEx"></b></div>
+  <div class="redeem"><label for="rc2">عندك كود مجاني؟</label><div class="crow"><input id="rc2" dir="ltr" maxlength="16" autocomplete="off"><button class="btn" id="rg2" type="button">فعّل</button></div><p class="err" id="re2" role="alert"></p></div>
+  <div class="redeem"><b>تنبيه قبل الدوام</b><p class="hint" id="nfH">نرسل لك إشعاراً قبل كل استلام بـ12 ساعة.</p>
+    <button class="btn" id="nfBtn" type="button" style="margin-top:8px">فعّل التنبيه على هذا الجوال</button>
+    <p class="hint hidden" id="iosH">في الآيفون: افتح الموقع في Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح المنصة من الأيقونة الجديدة ثم فعّل التنبيه.</p></div>
+  <a class="btn wa2" id="waBtn2" target="_blank" rel="noopener">تجديد الاشتراك عبر واتساب</a>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="acBack" type="button">رجوع للجدول</button><button class="btn" type="button" data-out>تسجيل خروج</button></div>
+</section>
+<p id="boot" class="hint" style="text-align:center">جاري التحميل…</p>
+<p id="soon" class="soon hidden"></p>
 
 <main id="dash" class="hidden">
   <div class="grid two">
@@ -198,7 +254,7 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 <script>
 {
 const $=id=>document.getElementById(id);
-const H=3600e3, DAY=864e5, KEY='duty-roster-v1';
+const H=3600e3, DAY=864e5, KEY='duty-roster-v1', API='api.php';
 const fG=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fGs=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long'});
 const fGm=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric'});
@@ -264,26 +320,100 @@ function details(){
   $('det').innerHTML=head+(sh.length?sh.map(x=>'<span style="color:var(--duty);font-weight:700">دوام: '+esc(range(x))+'</span>').join('<br>'):'<span style="color:var(--rest);font-weight:700">راحة طوال اليوم</span>');
 }
 function show(){
-  $('setup').classList.add('hidden');$('dash').classList.remove('hidden');$('editBtn').classList.remove('hidden');
+  only('dash');
   $('who').textContent=(cfg.name?cfg.name+' · ':'')+'استلام '+cfg.duty+' ساعات، راحة '+cfg.rest+' ساعة';
   const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;plate();nextList();cal();yRun();
 }
-function edit(){
-  $('dash').classList.add('hidden');$('setup').classList.remove('hidden');$('editBtn').classList.add('hidden');
-  if(cfg){$('nm').value=cfg.name||'';$('sd').value=cfg.date;$('st').value=cfg.time;$('dh').value=cfg.duty;$('rh').value=cfg.rest}
-  chipSync();
-}
+function only(id){for(const x of ['auth','setup','expired','acct','boot','dash'])$(x).classList.toggle('hidden',x!==id)}
 function chipSync(){for(const g of document.querySelectorAll('.chips')){const v=$(g.dataset.for).value;for(const c of g.children)c.setAttribute('aria-pressed',String(c.dataset.v===v))}}
 
 document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;$(g.dataset.for).value=c.dataset.v;chipSync()}));
 ['dh','rh'].forEach(id=>$(id).addEventListener('input',chipSync));
-$('f').addEventListener('submit',e=>{e.preventDefault();
+// ---- الحساب والاشتراك ----
+let ST=null, reg=false;
+async function api(a,body){
+  const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'};
+  const r=await fetch(API+'?a='+a,{credentials:'same-origin',...o});
+  if(!(r.headers.get('content-type')||'').includes('json'))throw new Error('no-api');
+  return {status:r.status,body:await r.json()};
+}
+const fD=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Riyadh'});
+const exDate=s=>{const t=new Date(s.replace(' ','T')+'+03:00');return fD.format(t)+' ('+hj(t)+')'};
+const waLink=()=>'https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، أبغى أجدد اشتراكي في جدول دوامي. رقمي المسجّل: '+(ST.user?ST.user.phone:''));
+function route(st){
+  ST=st;$('acBtn').classList.toggle('hidden',!st.user);$('soon').classList.add('hidden');
+  if(!st.user){localStorage.removeItem(KEY);cfg=null;authMode(reg);only('auth');return}
+  if(!st.user.active){localStorage.removeItem(KEY);cfg=null;
+    $('plans').innerHTML=st.plans.map(p=>'<div class="plan"><b class="num">'+esc(p.price)+' ريال</b>'+esc(p.label)+'</div>').join('');
+    $('payT').textContent=st.pay_text;$('waBtn').href=waLink();only('expired');return}
+  if(!st.has_profile){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
+  cfg=st.profile;save(cfg);show();
+  const left=(new Date(st.user.expires_at.replace(' ','T')+'+03:00')-Date.now())/DAY;
+  if(left<5){$('soon').textContent='اشتراكك ينتهي خلال '+Math.max(1,Math.ceil(left))+' يوم. جدده من «حسابي».';$('soon').classList.remove('hidden')}
+}
+function authMode(r){reg=r;$('aT').textContent=r?'حساب جديد':'تسجيل الدخول';$('aGo').textContent=r?'أنشئ الحساب':'دخول';
+  $('aQ').textContent=r?'عندك حساب؟':'ما عندك حساب؟';$('aSw').textContent=r?'سجّل دخولك':'سجّل الآن';
+  $('pinH').hidden=!r;$('pin').autocomplete=r?'new-password':'current-password';$('aerr').textContent='';
+  $('aTrial').textContent=r&&ST?'أول '+ST.trial_days+' يوم مجاناً.':''}
+$('aSw').addEventListener('click',()=>authMode(!reg));
+$('af').addEventListener('submit',async e=>{e.preventDefault();
+  const ph=$('ph').value.trim(),pin=$('pin').value;let msg='';
+  const d=ph.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[\s\-+()]/g,'');
+  if(!/^(?:00966|966|0)?5\d{8}$/.test(d))msg='اكتب رقم جوال سعودي صحيح يبدأ بـ05.';else if(reg&&pin.length<6)msg='الرمز السري 6 أحرف أو أرقام على الأقل.';else if(!pin)msg='اكتب الرمز السري.';
+  $('aerr').textContent=msg;if(msg)return;$('aGo').disabled=true;
+  try{const r=await api(reg?'register':'login',{phone:d,pin});
+    if(r.status===200||r.status===201){$('pin').value='';route(r.body);scrollTo({top:0});return}
+    $('aerr').textContent={409:'هذا الرقم مسجّل مسبقاً، سجّل دخولك.',401:'رقم الجوال أو الرمز السري غير صحيح.',429:'محاولات كثيرة، انتظر قليلاً ثم حاول.',422:'تحقق من رقم الجوال والرمز السري.'}[r.status]||'تعذّر الطلب، حاول مرة أخرى.';
+  }catch(x){$('aerr').textContent='تحتاج اتصالاً بالإنترنت.'}finally{$('aGo').disabled=false}
+});
+document.querySelectorAll('[data-out]').forEach(b=>b.addEventListener('click',async()=>{try{await api('logout',{})}catch(x){}
+  localStorage.removeItem(KEY);cfg=null;$('who').textContent='احسب مناوباتك بالتاريخ الميلادي والهجري';route({...ST,user:null})}));
+$('acBtn').addEventListener('click',()=>{if(!ST||!ST.user)return;$('acPh').textContent=ST.user.phone;$('acEx').textContent=exDate(ST.user.expires_at);
+  $('waBtn2').href=waLink();$('acBack').classList.toggle('hidden',!cfg);pushUi();only('acct');scrollTo({top:0})});
+$('acBack').addEventListener('click',()=>{if(cfg)show()});
+async function redeem(inp,err){
+  const c=$(inp).value.trim();if(!c)return;$(err).textContent='';
+  try{const r=await api('redeem',{code:c});
+    if(r.status===200){$(inp).value='';$(err).style.color='var(--rest)';$(err).textContent='تم! أُضيف '+r.body.added_days+' يوم لاشتراكك.';
+      setTimeout(()=>{$(err).style.color='';$(err).textContent='';route(r.body)},1800);return}
+    $(err).textContent=r.status===404?'الكود غير صحيح أو مستخدم.':r.status===429?'محاولات كثيرة، حاول لاحقاً.':'تعذّر التفعيل.';
+  }catch(x){$(err).textContent='تحتاج اتصالاً بالإنترنت.'}
+}
+$('rg1').addEventListener('click',()=>redeem('rc1','re1'));$('rg2').addEventListener('click',()=>redeem('rc2','re2'));
+$('f').addEventListener('submit',async e=>{e.preventDefault();
   const c={name:$('nm').value.trim(),date:$('sd').value,time:$('st').value,duty:parseFloat($('dh').value),rest:parseFloat($('rh').value)};
   let msg='';if(!c.date)msg='اختر تاريخ الاستلام.';else if(!c.time)msg='اختر وقت الاستلام.';
   else if(!(c.duty>0&&c.duty<=96))msg='مدة الاستلام يجب أن تكون بين 1 و96 ساعة.';else if(!(c.rest>=0&&c.rest<=720))msg='مدة الراحة غير صحيحة.';
-  $('err').textContent=msg;if(msg)return;cfg=c;save(c);show();scrollTo({top:0});
+  else if(!$('cf').checked)msg='أكّد أن البيانات صحيحة، لأنها لا تُعدّل بعد الحفظ.';
+  $('err').textContent=msg;if(msg)return;$('go').disabled=true;
+  try{const r=await api('profile',c);
+    if(r.status===201||r.status===409||r.status===402){route(r.status===402?{...ST,user:{...ST.user,active:false}}:r.body);scrollTo({top:0});return}
+    if(r.status===401){route({...ST,user:null});return}
+    $('err').textContent='تعذّر الحفظ، حاول مرة أخرى.';
+  }catch(x){$('err').textContent='تحتاج اتصالاً بالإنترنت لحفظ بياناتك.'}finally{$('go').disabled=false}
 });
-$('editBtn').addEventListener('click',edit);
+
+// ---- التنبيهات ----
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function pushUi(){
+  const b=$('nfBtn'),h=$('nfH');$('iosH').classList.toggle('hidden',!(isIOS&&!standalone));
+  if(!canPush||!ST.push_key){b.disabled=true;h.textContent=isIOS&&!standalone?'أضف المنصة للشاشة الرئيسية أولاً لتفعيل التنبيه:':'متصفحك لا يدعم التنبيهات. جرّب Chrome أو Safari الحديث.';return}
+  b.disabled=false;
+  const r=await navigator.serviceWorker.getRegistration();const s=r&&await r.pushManager.getSubscription();
+  if(s&&Notification.permission==='granted'){b.textContent='التنبيه مفعّل على هذا الجوال ✓';b.disabled=true}
+}
+const k64=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+$('nfBtn').addEventListener('click',async()=>{const h=$('nfH');
+  try{const perm=await Notification.requestPermission();if(perm!=='granted'){h.textContent='رفضت إذن الإشعارات. فعّله من إعدادات المتصفح ثم حاول.';return}
+    const r=await navigator.serviceWorker.ready;
+    const s=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k64(ST.push_key)});
+    const x=await api('push',{endpoint:s.endpoint});if(x.status!==200)throw new Error();
+    h.textContent='تم. بيوصلك إشعار قبل كل استلام بـ12 ساعة.';pushUi();
+  }catch(x){h.textContent='تعذّر تفعيل التنبيه، حاول مرة أخرى.'}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);sel=null;cal()});
 $('nxt').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);sel=null;cal()});
 $('tdy').addEventListener('click',()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=null;cal()});
@@ -349,8 +479,16 @@ let lastDay=dayStart(Date.now());
 const tick=setInterval(()=>{if(!cfg||$('dash').classList.contains('hidden'))return;plate();const d=dayStart(Date.now());if(d!==lastDay){lastDay=d;nextList();cal()}else if(new Date().getSeconds()===0)nextList()},1000);
 
 const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-cfg=load();
-if(cfg&&cfg.date&&cfg.time&&cfg.duty>0)show();else{cfg=null;chipSync()}
+(async()=>{
+  const local=load();
+  try{const r=await api('me');if(r.status!==200)throw new Error('server');route(r.body)}
+  catch(x){
+    // بدون اتصال: نعرض آخر نسخة محفوظة على الجهاز (للقراءة فقط)
+    if(local&&local.date&&local.time&&local.duty>0){cfg=local;show();return}
+    $('boot').textContent='تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح الصفحة.';
+  }
+})();
+
 }
 </script>
 </body>

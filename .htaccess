@@ -1,0 +1,9 @@
+Options -Indexes
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|settings\.php|schema\.sql|README\.md)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
