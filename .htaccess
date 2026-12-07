@@ -1,4 +1,6 @@
 Options -Indexes
+# يمنع تنزيل مجلد .git وملفات النشر
+RedirectMatch 404 /\.git
 <FilesMatch "^(config\.php|config\.sample\.php|lib\.php|settings\.php|schema\.sql|README\.md)$">
   Require all denied
 </FilesMatch>

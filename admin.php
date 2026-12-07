@@ -10,6 +10,7 @@ startSession();
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $msg = ''; $err = '';
 $isAdmin = !empty($_SESSION['admin']);
+$dur0 = [30 => 'شهر', 90 => '3 شهور', 365 => 'سنة'];
 $_SESSION['csrf'] ??= bin2hex(random_bytes(16));
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post && !hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) { http_response_code(400); exit('bad request'); }
@@ -41,6 +42,22 @@ if ($isAdmin && $act === 'code') {
       catch (PDOException $e) { if ($e->getCode() !== '23000') throw $e; }
     }
   }
+}
+if ($isAdmin && $act === 'allow') {
+  $days = (int)($_POST['days'] ?? 0); $ph = normPhone((string)($_POST['phone'] ?? '')); $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 60);
+  if (!$ph) $err = 'رقم جوال غير صحيح.';
+  elseif (!in_array($days, [30, 90, 365], true)) $err = 'مدة غير صحيحة.';
+  else {
+    $st = db()->prepare('SELECT COUNT(*) FROM users WHERE phone = ?'); $st->execute([$ph]);
+    if ((int)$st->fetchColumn()) $err = 'هذا الرقم مسجّل مسبقاً. استخدم التمديد بدلاً من ذلك.';
+    else {
+      db()->prepare('INSERT INTO allowed_phones (phone, days, note, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE days = VALUES(days), note = VALUES(note)')->execute([$ph, $days, $note, now()]);
+      $msg = 'تمت إضافة ' . $ph . '. يقدر الآن يسجّل من المنصة، واشتراكه ' . $dur0[$days] . ' من يوم تسجيله.';
+    }
+  }
+}
+if ($isAdmin && $act === 'unallow') {
+  db()->prepare('DELETE FROM allowed_phones WHERE phone = ?')->execute([(string)($_POST['phone'] ?? '')]); $msg = 'حُذف الرقم من قائمة الانتظار.';
 }
 if ($isAdmin && $act === 'delcode') {
   db()->prepare('DELETE FROM codes WHERE code = ? AND used_by IS NULL')->execute([(string)($_POST['code'] ?? '')]); $msg = 'حُذف الكود.';
@@ -80,11 +97,23 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
   if ($q !== '') { $st = $db->prepare($sql . ' WHERE u.phone LIKE ? ORDER BY u.expires_at LIMIT 200'); $st->execute(['%' . preg_replace('/\D/', '', $q) . '%']); }
   else $st = $db->query($sql . ' ORDER BY u.expires_at LIMIT 200');
   $users = $st->fetchAll();
+  $allowed = $db->query('SELECT * FROM allowed_phones ORDER BY created_at DESC')->fetchAll();
   $codes = $db->query('SELECT c.*, u.phone FROM codes c LEFT JOIN users u ON u.id = c.used_by ORDER BY c.used_at IS NOT NULL, c.created_at DESC LIMIT 100')->fetchAll();
 ?>
 <section class="stats"><div><b><?= $tot ?></b>كل المشتركين</div><div><b><?= $act_n ?></b>اشتراك فعّال</div><div><b><?= $tot - $act_n ?></b>منتهي</div><div><b><?= $soon ?></b>ينتهي خلال أسبوع</div></section>
 
-<section><h2>تمديد برقم الجوال</h2>
+<section><h2>إضافة رقم جديد للتسجيل</h2>
+<p style="margin:0 0 10px;font-size:14px">لا أحد يقدر يسجّل إلا برقم تضيفه هنا. أي رقم آخر تظهر له رسالة أن الرقم مستخدم من قبل.</p>
+<form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="allow">
+<input name="phone" placeholder="05XXXXXXXX" required dir="ltr" inputmode="tel">
+<select name="days"><option value="30" selected>شهر</option><option value="90">3 شهور</option><option value="365">سنة</option></select>
+<input name="note" placeholder="ملاحظة (اختياري)" maxlength="60"><button class="p">أضف الرقم</button></form>
+<?php if ($allowed): ?><div class="scroll" style="margin-top:10px"><table><tr><th>رقم ينتظر التسجيل</th><th>المدة</th><th>ملاحظة</th><th>أُضيف</th><th></th></tr>
+<?php foreach ($allowed as $al): ?><tr><td dir="ltr"><?= $h($al['phone']) ?></td><td><?= $h($dur0[(int)$al['days']] ?? $al['days'] . ' يوم') ?></td><td><?= $h($al['note']) ?></td><td><?= $h(substr($al['created_at'], 0, 10)) ?></td>
+<td><form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="unallow"><input type="hidden" name="phone" value="<?= $h($al['phone']) ?>"><button>حذف</button></form></td></tr>
+<?php endforeach; ?></table></div><?php endif; ?></section>
+
+<section><h2>تمديد مشترك مسجّل</h2>
 <form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="extend">
 <input name="phone" placeholder="05XXXXXXXX" required dir="ltr" inputmode="tel">
 <select name="days"><option value="30">شهر</option><option value="90" selected>3 شهور</option><option value="365">سنة</option></select>

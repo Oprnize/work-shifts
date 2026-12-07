@@ -77,3 +77,12 @@ CREATE TABLE IF NOT EXISTS attempts (
   PRIMARY KEY (id),
   KEY ix_key (key_hash, kind, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- أرقام يسمح المالك بتسجيلها (أي رقم غير موجود هنا يُعامل كأنه مستخدم من قبل)
+CREATE TABLE IF NOT EXISTS allowed_phones (
+  phone       CHAR(10)     NOT NULL,
+  days        SMALLINT UNSIGNED NOT NULL,      -- مدة الاشتراك الأولى عند التسجيل
+  note        VARCHAR(60)  NOT NULL DEFAULT '',
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (phone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
