@@ -21,6 +21,8 @@ function db(): PDO {
   $db = new PDO('mysql:host=' . $c['db_host'] . ';dbname=' . $c['db_name'] . ';charset=utf8mb4', $c['db_user'], $c['db_pass'],
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
   $db->exec("SET time_zone = '+03:00'");
+  // ترقية تلقائية للقواعد المركّبة قبل إضافة الجدول
+  $db->exec("CREATE TABLE IF NOT EXISTS allowed_phones (phone CHAR(10) NOT NULL, days SMALLINT UNSIGNED NOT NULL, note VARCHAR(60) NOT NULL DEFAULT '', created_at DATETIME NOT NULL, PRIMARY KEY (phone)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
   return $db;
 }
 function now(): string { return date('Y-m-d H:i:s'); }

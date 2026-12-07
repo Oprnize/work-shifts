@@ -39,7 +39,7 @@ function pubProfile(array $r): array {
 // حالة الحساب كاملة. الجدول لا يُرسل إذا انتهى الاشتراك.
 function state(?array $u): array {
   $s = settings();
-  $base = ['plans' => $s['plans'], 'pay_text' => $s['pay_text'], 'whatsapp' => $s['whatsapp'], 'trial_days' => $s['trial_days'],
+  $base = ['plans' => $s['plans'], 'pay_text' => $s['pay_text'], 'whatsapp' => $s['whatsapp'],
            'push_key' => cfg()['vapid_public'] ?? null];
   if (!$u) return $base + ['user' => null];
   $active = strtotime($u['expires_at']) > time();
@@ -56,20 +56,27 @@ case 'GET me':
   out(200, state(userRow($uid)));
 
 case 'POST register':
+  // التسجيل للأرقام التي أضافها المالك فقط. أي رقم آخر يُرد عليه بأنه مستخدم من قبل.
   $phone = normPhone((string)($in['phone'] ?? '')); $pin = (string)($in['pin'] ?? '');
   if (!$phone) out(422, ['error' => 'phone']);
   if (mb_strlen($pin) < 6 || strlen($pin) > 100) out(422, ['error' => 'pin']);
-  if (tooMany(clientIp(), 'register', 5, '1 DAY')) out(429, ['error' => 'too_many']);
-  $exp = date('Y-m-d H:i:s', time() + (int)settings()['trial_days'] * 86400);
+  if (tooMany(clientIp(), 'register', 10, '1 DAY')) out(429, ['error' => 'too_many']);
+  noteAttempt(clientIp(), 'register');
+  $db = db(); $db->beginTransaction();
   try {
-    db()->prepare('INSERT INTO users (phone, pin_hash, expires_at, created_at) VALUES (?, ?, ?, ?)')
-        ->execute([$phone, password_hash($pin, PASSWORD_DEFAULT), $exp, now()]);
-    $newId = (int)db()->lastInsertId();
+    $st = $db->prepare('SELECT days FROM allowed_phones WHERE phone = ? FOR UPDATE'); $st->execute([$phone]);
+    $days = $st->fetchColumn();
+    if ($days === false) { $db->rollBack(); out(409, ['error' => 'exists']); }
+    $db->prepare('INSERT INTO users (phone, pin_hash, expires_at, created_at) VALUES (?, ?, ?, ?)')
+       ->execute([$phone, password_hash($pin, PASSWORD_DEFAULT), date('Y-m-d H:i:s', time() + (int)$days * 86400), now()]);
+    $newId = (int)$db->lastInsertId();
+    $db->prepare('DELETE FROM allowed_phones WHERE phone = ?')->execute([$phone]);
+    $db->commit();
   } catch (PDOException $e) {
+    if ($db->inTransaction()) $db->rollBack();
     if ($e->getCode() === '23000') out(409, ['error' => 'exists']);
     out(500, ['error' => 'db']);
   }
-  noteAttempt(clientIp(), 'register');
   login($newId);
   out(201, state(userRow($newId)));
 

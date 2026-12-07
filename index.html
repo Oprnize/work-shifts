@@ -57,6 +57,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .btn.main.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.wa2{margin-top:14px}
 .redeem{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .acc{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.acTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .soon{max-width:1100px;margin:0 auto 12px;background:var(--dutybg);border-radius:12px;padding:10px 12px;font-size:14px;text-align:center}
 
 .err{color:var(--duty);font-weight:500;min-height:1.4em;margin:6px 0}
@@ -156,13 +157,14 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <div style="margin-bottom:8px"><label for="rh">مدة الراحة بعد التسليم (بالساعات)</label><input id="rh" type="number" inputmode="decimal" min="0" max="720" step="0.5" value="48">
       <div class="chips" data-for="rh"><button type="button" class="chip" data-v="48">48 ساعة</button><button type="button" class="chip" data-v="72">72 ساعة</button><button type="button" class="chip" data-v="24">24</button><button type="button" class="chip" data-v="96">96</button></div>
       <p class="hint">من وقت التسليم إلى وقت الاستلام التالي.</p></div>
-    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط ولا يمكن تعديلها بعد الحفظ، ولكل حساب جدول واحد فقط.</p>
+    <p class="warn"><b>تنبيه:</b> هذه البيانات تُدخل مرة واحدة فقط، ولا يمكن تغييرها أبداً بعد الحفظ إلا بفتح حساب جديد.</p>
     <label class="ok"><input type="checkbox" id="cf"> تأكدت أن التاريخ والوقت والمدد صحيحة</label>
     <p class="err" id="err" role="alert"></p>
     <button class="btn main" type="submit" id="go">احفظ جدولي</button>
   </form>
 </section>
 
+<p id="soon" class="soon hidden"></p>
 <section id="auth" class="card hidden" style="max-width:460px">
   <h2 id="aT">تسجيل الدخول</h2>
   <form id="af" novalidate>
@@ -173,7 +175,10 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <button class="btn main" type="submit" id="aGo">دخول</button>
   </form>
   <p class="small" style="text-align:center"><span id="aQ">ما عندك حساب؟</span> <button type="button" class="lnk" id="aSw">سجّل الآن</button></p>
-  <p class="small" id="aTrial" style="text-align:center"></p>
+  <div id="aNew" hidden>
+    <p class="pay" style="margin-top:12px">للاشتراك تواصل معنا على واتساب ونفعّل رقمك، ثم سجّل به هنا.</p>
+    <a class="btn main wa" id="aWa" target="_blank" rel="noopener" style="margin-top:10px">تواصل على واتساب للاشتراك</a>
+  </div>
 </section>
 
 <section id="expired" class="card hidden" style="max-width:560px">
@@ -187,18 +192,22 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
 </section>
 
 <section id="acct" class="card hidden" style="max-width:560px">
-  <h2>حسابي</h2>
+  <div class="acTop"><h2 style="margin:0">حسابي</h2><button class="btn" id="acBack" type="button">→ رجوع</button></div>
   <div class="acc"><span>رقم الجوال</span><b id="acPh" dir="ltr"></b></div>
   <div class="acc"><span>الاشتراك ينتهي</span><b id="acEx"></b></div>
+  <div id="acData" class="hidden">
+    <div class="acc"><span>استلام معروف</span><b id="acA"></b></div>
+    <div class="acc"><span>مدة الاستلام والراحة</span><b id="acD"></b></div>
+    <p class="warn" style="margin-top:10px">🔒 بيانات جدولك محفوظة ومقفلة، ولا يمكن تغييرها أبداً إلا بفتح حساب جديد.</p>
+  </div>
   <div class="redeem"><label for="rc2">عندك كود مجاني؟</label><div class="crow"><input id="rc2" dir="ltr" maxlength="16" autocomplete="off"><button class="btn" id="rg2" type="button">فعّل</button></div><p class="err" id="re2" role="alert"></p></div>
   <div class="redeem"><b>تنبيه قبل الدوام</b><p class="hint" id="nfH">نرسل لك إشعاراً قبل كل استلام بـ12 ساعة.</p>
     <button class="btn" id="nfBtn" type="button" style="margin-top:8px">فعّل التنبيه على هذا الجوال</button>
     <p class="hint hidden" id="iosH">في الآيفون: افتح الموقع في Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح المنصة من الأيقونة الجديدة ثم فعّل التنبيه.</p></div>
   <a class="btn wa2" id="waBtn2" target="_blank" rel="noopener">تجديد الاشتراك عبر واتساب</a>
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="acBack" type="button">رجوع للجدول</button><button class="btn" type="button" data-out>تسجيل خروج</button></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" type="button" data-out>تسجيل خروج</button></div>
 </section>
 <p id="boot" class="hint" style="text-align:center">جاري التحميل…</p>
-<p id="soon" class="soon hidden"></p>
 
 <main id="dash" class="hidden">
   <div class="grid two">
@@ -347,14 +356,16 @@ function route(st){
     $('plans').innerHTML=st.plans.map(p=>'<div class="plan"><b class="num">'+esc(p.price)+' ريال</b>'+esc(p.label)+'</div>').join('');
     $('payT').textContent=st.pay_text;$('waBtn').href=waLink();only('expired');return}
   if(!st.has_profile){localStorage.removeItem(KEY);cfg=null;chipSync();only('setup');return}
-  cfg=st.profile;save(cfg);show();
+  cfg=st.profile;save({...cfg,exp:st.user.expires_at});show();
   const left=(new Date(st.user.expires_at.replace(' ','T')+'+03:00')-Date.now())/DAY;
   if(left<5){$('soon').textContent='اشتراكك ينتهي خلال '+Math.max(1,Math.ceil(left))+' يوم. جدده من «حسابي».';$('soon').classList.remove('hidden')}
 }
 function authMode(r){reg=r;$('aT').textContent=r?'حساب جديد':'تسجيل الدخول';$('aGo').textContent=r?'أنشئ الحساب':'دخول';
   $('aQ').textContent=r?'عندك حساب؟':'ما عندك حساب؟';$('aSw').textContent=r?'سجّل دخولك':'سجّل الآن';
   $('pinH').hidden=!r;$('pin').autocomplete=r?'new-password':'current-password';$('aerr').textContent='';
-  $('aTrial').textContent=r&&ST?'أول '+ST.trial_days+' يوم مجاناً.':''}
+  $('aNew').hidden=!r;if(ST)$('aWa').href=waNew()}
+const waNew=()=>'https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، أبغى أشترك في جدول دوامي. رقم جوالي: '+($('ph').value.trim()||''));
+$('ph').addEventListener('input',()=>{if(ST)$('aWa').href=waNew()});
 $('aSw').addEventListener('click',()=>authMode(!reg));
 $('af').addEventListener('submit',async e=>{e.preventDefault();
   const ph=$('ph').value.trim(),pin=$('pin').value;let msg='';
@@ -363,14 +374,20 @@ $('af').addEventListener('submit',async e=>{e.preventDefault();
   $('aerr').textContent=msg;if(msg)return;$('aGo').disabled=true;
   try{const r=await api(reg?'register':'login',{phone:d,pin});
     if(r.status===200||r.status===201){$('pin').value='';route(r.body);scrollTo({top:0});return}
-    $('aerr').textContent={409:'هذا الرقم مسجّل مسبقاً، سجّل دخولك.',401:'رقم الجوال أو الرمز السري غير صحيح.',429:'محاولات كثيرة، انتظر قليلاً ثم حاول.',422:'تحقق من رقم الجوال والرمز السري.'}[r.status]||'تعذّر الطلب، حاول مرة أخرى.';
+    if(r.status===409&&reg){$('aerr').textContent='هذا الرقم مستخدم من قبل. للاشتراك تواصل معنا على واتساب.';$('aWa').href=waNew();return}
+    $('aerr').textContent={401:'رقم الجوال أو الرمز السري غير صحيح.',429:'محاولات كثيرة، انتظر قليلاً ثم حاول.',422:'تحقق من رقم الجوال والرمز السري.'}[r.status]||'تعذّر الطلب، حاول مرة أخرى.';
   }catch(x){$('aerr').textContent='تحتاج اتصالاً بالإنترنت.'}finally{$('aGo').disabled=false}
 });
 document.querySelectorAll('[data-out]').forEach(b=>b.addEventListener('click',async()=>{try{await api('logout',{})}catch(x){}
   localStorage.removeItem(KEY);cfg=null;$('who').textContent='احسب مناوباتك بالتاريخ الميلادي والهجري';route({...ST,user:null})}));
-$('acBtn').addEventListener('click',()=>{if(!ST||!ST.user)return;$('acPh').textContent=ST.user.phone;$('acEx').textContent=exDate(ST.user.expires_at);
-  $('waBtn2').href=waLink();$('acBack').classList.toggle('hidden',!cfg);pushUi();only('acct');scrollTo({top:0})});
-$('acBack').addEventListener('click',()=>{if(cfg)show()});
+let prevScr='dash';
+$('acBtn').addEventListener('click',()=>{if(!ST||!ST.user)return;
+  prevScr=['auth','setup','expired','dash'].find(x=>!$(x).classList.contains('hidden'))||prevScr;
+  $('acPh').textContent=ST.user.phone;$('acEx').textContent=exDate(ST.user.expires_at);
+  $('acData').classList.toggle('hidden',!cfg);
+  if(cfg){$('acA').textContent=fG.format(anchor())+' · '+fT.format(anchor());$('acD').textContent='استلام '+cfg.duty+' ساعة، راحة '+cfg.rest+' ساعة'}
+  $('waBtn2').href=waLink();$('soon').classList.add('hidden');pushUi();only('acct');scrollTo({top:0})});
+$('acBack').addEventListener('click',()=>{if(prevScr==='dash'&&cfg)show();else only(prevScr);scrollTo({top:0})});
 async function redeem(inp,err){
   const c=$(inp).value.trim();if(!c)return;$(err).textContent='';
   try{const r=await api('redeem',{code:c});
@@ -387,7 +404,8 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();
   else if(!$('cf').checked)msg='أكّد أن البيانات صحيحة، لأنها لا تُعدّل بعد الحفظ.';
   $('err').textContent=msg;if(msg)return;$('go').disabled=true;
   try{const r=await api('profile',c);
-    if(r.status===201||r.status===409||r.status===402){route(r.status===402?{...ST,user:{...ST.user,active:false}}:r.body);scrollTo({top:0});return}
+    if(r.status===201){route(r.body);$('soon').textContent='تم حفظ بياناتك. لا يمكن تغييرها أبداً إلا بفتح حساب جديد.';$('soon').classList.remove('hidden');scrollTo({top:0});return}
+    if(r.status===409||r.status===402){route(r.status===402?{...ST,user:{...ST.user,active:false}}:r.body);scrollTo({top:0});return}
     if(r.status===401){route({...ST,user:null});return}
     $('err').textContent='تعذّر الحفظ، حاول مرة أخرى.';
   }catch(x){$('err').textContent='تحتاج اتصالاً بالإنترنت لحفظ بياناتك.'}finally{$('go').disabled=false}
@@ -484,7 +502,8 @@ const t=new Date();$('sd').value=t.getFullYear()+'-'+String(t.getMonth()+1).padS
   try{const r=await api('me');if(r.status!==200)throw new Error('server');route(r.body)}
   catch(x){
     // بدون اتصال: نعرض آخر نسخة محفوظة على الجهاز (للقراءة فقط)
-    if(local&&local.date&&local.time&&local.duty>0){cfg=local;show();return}
+    // ويُعرض فقط إذا كان الاشتراك المحفوظ معه لم ينتهِ بعد
+    if(local&&local.date&&local.time&&local.duty>0&&local.exp&&new Date(local.exp.replace(' ','T')+'+03:00')>Date.now()){cfg=local;show();return}
     $('boot').textContent='تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح الصفحة.';
   }
 })();
