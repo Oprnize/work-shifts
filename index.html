@@ -389,6 +389,7 @@ $('af').addEventListener('submit',async e=>{e.preventDefault();
   try{const r=await api(reg?'register':'login',{phone:d,pin});
     if(r.status===200||r.status===201){$('pin').value='';route(r.body);scrollTo({top:0});return}
     if(r.status===403){disabledMsg();return}
+    if(r.status===429&&!reg){const m=Math.max(1,Math.ceil((r.body.wait||60)/60));$('aerr').innerHTML='محاولات كثيرة. حاول بعد '+m+' دقيقة، أو <a class="lnk" target="_blank" rel="noopener" href="'+waForgot()+'">تواصل معنا إذا نسيت الرمز</a>.';return}
     if(r.status===409&&reg){$('aerr').textContent='هذا الرقم مستخدم من قبل. للاشتراك تواصل معنا على واتساب.';$('aWa').href=waNew();return}
     $('aerr').textContent={401:'رقم الجوال أو الرمز السري غير صحيح.',429:'محاولات كثيرة، انتظر قليلاً ثم حاول.',422:'تحقق من رقم الجوال والرمز السري.'}[r.status]||'تعذّر الطلب، حاول مرة أخرى.';
   }catch(x){$('aerr').textContent='تحتاج اتصالاً بالإنترنت.'}finally{$('aGo').disabled=false}

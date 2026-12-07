@@ -83,7 +83,9 @@ case 'POST register':
 
 case 'POST login':
   $phone = normPhone((string)($in['phone'] ?? '')); $pin = (string)($in['pin'] ?? '');
-  if (tooMany(clientIp(), 'login', 10, '15 MINUTE') || ($phone && tooMany($phone, 'lphone', 8, '1 HOUR'))) out(429, ['error' => 'too_many']);
+  // حد المحاولات الخاطئة: 20 لكل شبكة خلال 15 دقيقة، و8 لكل رقم خلال ساعة
+  $wait = max(waitSecs(clientIp(), 'login', 20, 900), $phone ? waitSecs($phone, 'lphone', 8, 3600) : 0);
+  if ($wait > 0) out(429, ['error' => 'too_many', 'wait' => $wait]);
   $u = null;
   if ($phone) { $st = db()->prepare('SELECT id, pin_hash FROM users WHERE phone = ?'); $st->execute([$phone]); $u = $st->fetch(); }
   if (!$u || !password_verify($pin, $u['pin_hash'])) {
@@ -91,6 +93,7 @@ case 'POST login':
     out(401, ['error' => 'wrong']);
   }
   if (isDisabled((int)$u['id'])) out(403, ['error' => 'disabled']);
+  clearAttempts($phone, 'lphone');
   login((int)$u['id']);
   out(200, state(userRow((int)$u['id'])));
 
