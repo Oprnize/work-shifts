@@ -175,6 +175,7 @@ select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line
     <p class="err" id="aerr" role="alert"></p>
     <button class="btn main" type="submit" id="aGo">دخول</button>
   </form>
+  <p class="small" id="fgP" style="text-align:center;margin-top:8px"><a class="lnk" id="fgBtn" target="_blank" rel="noopener">نسيت الرمز السري؟</a></p>
   <p class="small" style="text-align:center"><span id="aQ">ما عندك حساب؟</span> <button type="button" class="lnk" id="aSw">سجّل الآن</button></p>
   <div id="aNew" hidden>
     <p class="pay" style="margin-top:12px">للاشتراك تواصل معنا على واتساب ونفعّل رقمك، ثم سجّل به هنا.</p>
@@ -350,6 +351,7 @@ document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{co
 ['dh','rh'].forEach(id=>$(id).addEventListener('input',chipSync));
 // ---- الحساب والاشتراك ----
 let ST=null, reg=false;
+function disabledMsg(){$('aerr').innerHTML='حسابك معطّل. للتفعيل <a class="lnk" target="_blank" rel="noopener" href="https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، حسابي في جدول دوامي معطّل. رقم جوالي: '+($('ph').value.trim()||''))+'">تواصل معنا على واتساب</a>.'}
 async function api(a,body){
   const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'};
   const r=await fetch(API+'?a='+a,{credentials:'same-origin',...o});
@@ -361,7 +363,7 @@ const exDate=s=>{const t=new Date(s.replace(' ','T')+'+03:00');return fD.format(
 const waLink=()=>'https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، أبغى أجدد اشتراكي في جدول دوامي. رقمي المسجّل: '+(ST.user?ST.user.phone:''));
 function route(st){
   ST=st;$('acBtn').classList.toggle('hidden',!st.user);$('soon').classList.add('hidden');
-  if(!st.user){localStorage.removeItem(KEY);cfg=null;authMode(reg);only('auth');return}
+  if(!st.user){localStorage.removeItem(KEY);cfg=null;authMode(reg);only('auth');if(st.disabled)disabledMsg();return}
   if(!st.user.active){localStorage.removeItem(KEY);cfg=null;
     $('plans').innerHTML=st.plans.map(p=>'<div class="plan"><b class="num">'+esc(p.price)+' ريال</b>'+esc(p.label)+'</div>').join('');
     $('payT').textContent=st.pay_text;$('waBtn').href=waLink();only('expired');return}
@@ -374,9 +376,10 @@ function route(st){
 function authMode(r){reg=r;$('aT').textContent=r?'حساب جديد':'تسجيل الدخول';$('aGo').textContent=r?'أنشئ الحساب':'دخول';
   $('aQ').textContent=r?'عندك حساب؟':'ما عندك حساب؟';$('aSw').textContent=r?'سجّل دخولك':'سجّل الآن';
   $('pinH').hidden=!r;$('pin').autocomplete=r?'new-password':'current-password';$('aerr').textContent='';
-  $('aNew').hidden=!r;if(ST)$('aWa').href=waNew()}
+  $('aNew').hidden=!r;$('fgP').hidden=r;if(ST){$('aWa').href=waNew();$('fgBtn').href=waForgot()}}
+const waForgot=()=>'https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، نسيت الرمز السري لحسابي في جدول دوامي. رقم جوالي المسجّل: '+($('ph').value.trim()||''));
 const waNew=()=>'https://wa.me/'+ST.whatsapp+'?text='+encodeURIComponent('السلام عليكم، أبغى أشترك في جدول دوامي. رقم جوالي: '+($('ph').value.trim()||''));
-$('ph').addEventListener('input',()=>{if(ST)$('aWa').href=waNew()});
+$('ph').addEventListener('input',()=>{if(ST){$('aWa').href=waNew();$('fgBtn').href=waForgot()}});
 $('aSw').addEventListener('click',()=>authMode(!reg));
 $('af').addEventListener('submit',async e=>{e.preventDefault();
   const ph=$('ph').value.trim(),pin=$('pin').value;let msg='';
@@ -385,6 +388,7 @@ $('af').addEventListener('submit',async e=>{e.preventDefault();
   $('aerr').textContent=msg;if(msg)return;$('aGo').disabled=true;
   try{const r=await api(reg?'register':'login',{phone:d,pin});
     if(r.status===200||r.status===201){$('pin').value='';route(r.body);scrollTo({top:0});return}
+    if(r.status===403){disabledMsg();return}
     if(r.status===409&&reg){$('aerr').textContent='هذا الرقم مستخدم من قبل. للاشتراك تواصل معنا على واتساب.';$('aWa').href=waNew();return}
     $('aerr').textContent={401:'رقم الجوال أو الرمز السري غير صحيح.',429:'محاولات كثيرة، انتظر قليلاً ثم حاول.',422:'تحقق من رقم الجوال والرمز السري.'}[r.status]||'تعذّر الطلب، حاول مرة أخرى.';
   }catch(x){$('aerr').textContent='تحتاج اتصالاً بالإنترنت.'}finally{$('aGo').disabled=false}

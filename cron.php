@@ -6,7 +6,7 @@ if (PHP_SAPI !== 'cli' && !hash_equals(cfg()['cron_key'] ?? "\0", (string)($_GET
 
 $db = db(); $now = time(); $lead = (int)settings()['notify_hours'] * 3600;
 $rows = $db->query('SELECT p.*, u.id uid, u.expires_at FROM profiles p JOIN users u ON u.id = p.user_id
-                    WHERE u.expires_at > NOW() AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id = u.id)')->fetchAll();
+                    WHERE u.expires_at > NOW() AND NOT EXISTS (SELECT 1 FROM disabled_users d WHERE d.user_id = u.id) AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id = u.id)')->fetchAll();
 $sent = 0; $gone = 0;
 foreach ($rows as $p) {
   [$s] = nextShift($p, $now);

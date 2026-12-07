@@ -78,6 +78,14 @@ CREATE TABLE IF NOT EXISTS attempts (
   KEY ix_key (key_hash, kind, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- حسابات عطّلها المالك (لا تدخل ولا ترى شيئاً حتى يعيد تنشيطها)
+CREATE TABLE IF NOT EXISTS disabled_users (
+  user_id     INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_dis_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- أرقام يسمح المالك بتسجيلها (أي رقم غير موجود هنا يُعامل كأنه مستخدم من قبل)
 CREATE TABLE IF NOT EXISTS allowed_phones (
   phone       CHAR(10)     NOT NULL,
