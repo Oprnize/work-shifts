@@ -64,13 +64,18 @@ if ($isAdmin && $act === 'pin') {
   else {
     $st = db()->prepare('UPDATE users SET pin_hash = ? WHERE phone = ?'); $st->execute([password_hash($pin, PASSWORD_DEFAULT), $ph]);
     if ($st->rowCount() === 0) $err = 'لا يوجد مشترك بهذا الرقم.';
-    else $msg = 'الرمز الجديد للرقم ' . $ph . ' هو: ' . $pin . '  (أرسله له، ولن يظهر مرة أخرى)';
+    else { clearAttempts($ph, 'lphone'); $msg = 'الرمز الجديد للرقم ' . $ph . ' هو: ' . $pin . '  (أرسله له، ولن يظهر مرة أخرى)'; }
   }
 }
 if ($isAdmin && ($act === 'disable' || $act === 'enable')) {
   $uid = (int)($_POST['uid'] ?? 0);
   if ($act === 'disable') { db()->prepare('INSERT IGNORE INTO disabled_users (user_id, created_at) VALUES (?, ?)')->execute([$uid, now()]); $msg = 'تم تعطيل الحساب.'; }
   else { db()->prepare('DELETE FROM disabled_users WHERE user_id = ?')->execute([$uid]); $msg = 'تم تنشيط الحساب.'; }
+}
+if ($isAdmin && $act === 'unlock') {
+  $ph = normPhone((string)($_POST['phone'] ?? ''));
+  if ($ph) { clearAttempts($ph, 'lphone'); $msg = 'تم فك قفل المحاولات للرقم ' . $ph . '.'; }
+  else { db()->exec("DELETE FROM attempts WHERE kind IN ('login', 'lphone')"); $msg = 'تم مسح كل محاولات الدخول.'; }
 }
 if ($isAdmin && $act === 'unallow') {
   db()->prepare('DELETE FROM allowed_phones WHERE phone = ?')->execute([(string)($_POST['phone'] ?? '')]); $msg = 'حُذف الرقم من قائمة الانتظار.';
@@ -134,6 +139,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
 <input name="phone" placeholder="05XXXXXXXX" required dir="ltr" inputmode="tel">
 <input name="pin" placeholder="اتركه فارغاً لرمز عشوائي" dir="ltr" autocomplete="off" maxlength="100">
 <button class="p">عيّن الرمز</button></form></section>
+
+<section><h2>فك قفل المحاولات الكثيرة</h2>
+<p style="margin:0 0 10px;font-size:14px">بعد 8 محاولات خاطئة يُقفل الرقم ساعة. اكتب الرقم لفكه، أو اتركه فارغاً لمسح كل المحاولات. تعيين رمز جديد يفك القفل تلقائياً.</p>
+<form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="unlock">
+<input name="phone" placeholder="05XXXXXXXX (اختياري)" dir="ltr" inputmode="tel"><button class="p">فك القفل</button></form></section>
 
 <section><h2>تمديد مشترك مسجّل</h2>
 <form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="extend">

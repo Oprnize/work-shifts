@@ -52,6 +52,15 @@ function tooMany(string $key, string $kind, int $limit, string $window): bool {
   $st = db()->prepare("SELECT COUNT(*) FROM attempts WHERE key_hash = ? AND kind = ? AND created_at > NOW() - INTERVAL $window");
   $st->execute([hash('sha256', $key), $kind]); return (int)$st->fetchColumn() >= $limit;
 }
+// كم ثانية باقية حتى ينفك القفل (0 إذا غير مقفل). $secs مدة النافذة بالثواني.
+function waitSecs(string $key, string $kind, int $limit, int $secs): int {
+  $st = db()->prepare("SELECT created_at FROM attempts WHERE key_hash = ? AND kind = ? AND created_at > NOW() - INTERVAL $secs SECOND ORDER BY created_at DESC LIMIT 1 OFFSET " . ($limit - 1));
+  $st->execute([hash('sha256', $key), $kind]); $t = $st->fetchColumn();
+  return $t === false ? 0 : max(1, strtotime((string)$t) + $secs - time());
+}
+function clearAttempts(string $key, string $kind): void {
+  db()->prepare('DELETE FROM attempts WHERE key_hash = ? AND kind = ?')->execute([hash('sha256', $key), $kind]);
+}
 function noteAttempt(string $key, string $kind): void {
   db()->prepare('INSERT INTO attempts (key_hash, kind, created_at) VALUES (?, ?, ?)')->execute([hash('sha256', $key), $kind, now()]);
   if (random_int(1, 50) === 1) db()->exec('DELETE FROM attempts WHERE created_at < NOW() - INTERVAL 2 DAY');
