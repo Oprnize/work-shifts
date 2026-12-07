@@ -23,7 +23,11 @@ function db(): PDO {
   $db->exec("SET time_zone = '+03:00'");
   // ترقية تلقائية للقواعد المركّبة قبل إضافة الجدول
   $db->exec("CREATE TABLE IF NOT EXISTS allowed_phones (phone CHAR(10) NOT NULL, days SMALLINT UNSIGNED NOT NULL, note VARCHAR(60) NOT NULL DEFAULT '', created_at DATETIME NOT NULL, PRIMARY KEY (phone)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $db->exec("CREATE TABLE IF NOT EXISTS disabled_users (user_id INT UNSIGNED NOT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (user_id), CONSTRAINT fk_dis_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
   return $db;
+}
+function isDisabled(int $uid): bool {
+  $st = db()->prepare('SELECT 1 FROM disabled_users WHERE user_id = ?'); $st->execute([$uid]); return (bool)$st->fetchColumn();
 }
 function now(): string { return date('Y-m-d H:i:s'); }
 

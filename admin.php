@@ -56,6 +56,22 @@ if ($isAdmin && $act === 'allow') {
     }
   }
 }
+if ($isAdmin && $act === 'pin') {
+  $ph = normPhone((string)($_POST['phone'] ?? '')); $pin = trim((string)($_POST['pin'] ?? ''));
+  if ($pin === '') { $pin = ''; for ($i = 0; $i < 6; $i++) $pin .= (string)random_int(0, 9); }
+  if (!$ph) $err = 'رقم جوال غير صحيح.';
+  elseif (mb_strlen($pin) < 6 || strlen($pin) > 100) $err = 'الرمز 6 أحرف أو أرقام على الأقل.';
+  else {
+    $st = db()->prepare('UPDATE users SET pin_hash = ? WHERE phone = ?'); $st->execute([password_hash($pin, PASSWORD_DEFAULT), $ph]);
+    if ($st->rowCount() === 0) $err = 'لا يوجد مشترك بهذا الرقم.';
+    else $msg = 'الرمز الجديد للرقم ' . $ph . ' هو: ' . $pin . '  (أرسله له، ولن يظهر مرة أخرى)';
+  }
+}
+if ($isAdmin && ($act === 'disable' || $act === 'enable')) {
+  $uid = (int)($_POST['uid'] ?? 0);
+  if ($act === 'disable') { db()->prepare('INSERT IGNORE INTO disabled_users (user_id, created_at) VALUES (?, ?)')->execute([$uid, now()]); $msg = 'تم تعطيل الحساب.'; }
+  else { db()->prepare('DELETE FROM disabled_users WHERE user_id = ?')->execute([$uid]); $msg = 'تم تنشيط الحساب.'; }
+}
 if ($isAdmin && $act === 'unallow') {
   db()->prepare('DELETE FROM allowed_phones WHERE phone = ?')->execute([(string)($_POST['phone'] ?? '')]); $msg = 'حُذف الرقم من قائمة الانتظار.';
 }
@@ -93,7 +109,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
   $tot = (int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn();
   $act_n = (int)$db->query('SELECT COUNT(*) FROM users WHERE expires_at > NOW()')->fetchColumn();
   $soon = (int)$db->query('SELECT COUNT(*) FROM users WHERE expires_at > NOW() AND expires_at < NOW() + INTERVAL 7 DAY')->fetchColumn();
-  $sql = 'SELECT u.id, u.phone, u.created_at, u.expires_at, (p.user_id IS NOT NULL) has_p, (SELECT COUNT(*) FROM push_subs s WHERE s.user_id = u.id) subs FROM users u LEFT JOIN profiles p ON p.user_id = u.id';
+  $sql = 'SELECT u.id, u.phone, u.created_at, u.expires_at, (p.user_id IS NOT NULL) has_p, (SELECT COUNT(*) FROM push_subs s WHERE s.user_id = u.id) subs, (SELECT COUNT(*) FROM disabled_users d WHERE d.user_id = u.id) dis FROM users u LEFT JOIN profiles p ON p.user_id = u.id';
   if ($q !== '') { $st = $db->prepare($sql . ' WHERE u.phone LIKE ? ORDER BY u.expires_at LIMIT 200'); $st->execute(['%' . preg_replace('/\D/', '', $q) . '%']); }
   else $st = $db->query($sql . ' ORDER BY u.expires_at LIMIT 200');
   $users = $st->fetchAll();
@@ -113,6 +129,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
 <td><form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="unallow"><input type="hidden" name="phone" value="<?= $h($al['phone']) ?>"><button>حذف</button></form></td></tr>
 <?php endforeach; ?></table></div><?php endif; ?></section>
 
+<section><h2>تعيين رمز سري جديد (نسيت الرمز)</h2>
+<form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="pin">
+<input name="phone" placeholder="05XXXXXXXX" required dir="ltr" inputmode="tel">
+<input name="pin" placeholder="اتركه فارغاً لرمز عشوائي" dir="ltr" autocomplete="off" maxlength="100">
+<button class="p">عيّن الرمز</button></form></section>
+
 <section><h2>تمديد مشترك مسجّل</h2>
 <form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="extend">
 <input name="phone" placeholder="05XXXXXXXX" required dir="ltr" inputmode="tel">
@@ -131,13 +153,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;b
 
 <section><h2>المشتركون</h2>
 <form method="get" class="row" style="margin-bottom:10px"><input name="q" value="<?= $h($q) ?>" placeholder="بحث برقم الجوال" dir="ltr"><button>بحث</button></form>
-<div class="scroll"><table><tr><th>الجوال</th><th>التسجيل</th><th>ينتهي</th><th>جدول</th><th>تنبيه</th><th>تمديد</th></tr>
+<div class="scroll"><table><tr><th>الجوال</th><th>التسجيل</th><th>ينتهي</th><th>جدول</th><th>تنبيه</th><th>تمديد</th><th>الحساب</th></tr>
 <?php foreach ($users as $u): $on = strtotime($u['expires_at']) > time(); ?>
 <tr><td dir="ltr"><?= $h($u['phone']) ?></td><td><?= $h(substr($u['created_at'], 0, 10)) ?></td>
 <td class="<?= $on ? 'ok' : 'no' ?>"><?= $h(substr($u['expires_at'], 0, 10)) ?><?= $on ? '' : ' (منتهي)' ?></td>
 <td><?= $u['has_p'] ? '✓' : '—' ?></td><td><?= $u['subs'] ? '✓' : '—' ?></td>
 <td><form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="extend"><input type="hidden" name="uid" value="<?= (int)$u['id'] ?>"><input type="hidden" name="q" value="<?= $h($q) ?>">
-<button name="days" value="90">+3 شهور</button><button name="days" value="365">+سنة</button></form></td></tr>
+<button name="days" value="90">+3 شهور</button><button name="days" value="365">+سنة</button></form></td>
+<td><form method="post" class="row"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="uid" value="<?= (int)$u['id'] ?>"><input type="hidden" name="q" value="<?= $h($q) ?>">
+<?php if ($u['dis']): ?><span class="no">معطّل</span> <button name="act" value="enable">تنشيط</button><?php else: ?><span class="ok">نشط</span> <button name="act" value="disable">تعطيل</button><?php endif; ?></form></td></tr>
 <?php endforeach; ?></table></div></section>
 
 <form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="act" value="logout"><button>خروج</button></form>

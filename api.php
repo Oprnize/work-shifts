@@ -42,13 +42,14 @@ function state(?array $u): array {
   $base = ['plans' => $s['plans'], 'pay_text' => $s['pay_text'], 'whatsapp' => $s['whatsapp'],
            'push_key' => cfg()['vapid_public'] ?? null];
   if (!$u) return $base + ['user' => null];
+  if (isDisabled((int)$u['id'])) return $base + ['user' => null, 'disabled' => true];
   $active = strtotime($u['expires_at']) > time();
   $p = profileRow((int)$u['id']);
   return $base + ['user' => ['phone' => $u['phone'], 'expires_at' => $u['expires_at'], 'active' => $active],
                   'has_profile' => (bool)$p, 'profile' => ($active && $p) ? pubProfile($p) : null];
 }
 function login(int $id): void { session_regenerate_id(true); $_SESSION['uid'] = $id; }
-function needUser(int $uid): array { $u = userRow($uid); if (!$u) out(401, ['error' => 'login']); return $u; }
+function needUser(int $uid): array { $u = userRow($uid); if (!$u) out(401, ['error' => 'login']); if (isDisabled($uid)) out(403, ['error' => 'disabled']); return $u; }
 
 switch ("$method $a") {
 
@@ -89,6 +90,7 @@ case 'POST login':
     noteAttempt(clientIp(), 'login'); if ($phone) noteAttempt($phone, 'lphone');
     out(401, ['error' => 'wrong']);
   }
+  if (isDisabled((int)$u['id'])) out(403, ['error' => 'disabled']);
   login((int)$u['id']);
   out(200, state(userRow((int)$u['id'])));
 
@@ -141,7 +143,7 @@ case 'POST push':     // حفظ اشتراك إشعارات هذا الجهاز
 
 case 'GET notice':    // نص الإشعار، يطلبه service worker عند وصول التنبيه
   $u = userRow($uid); $p = $u ? profileRow($uid) : null;
-  if (!$u || !$p || strtotime($u['expires_at']) <= time()) out(200, ['title' => settings()['site_name'], 'body' => 'افتح جدولك لمعرفة دوامك القادم.']);
+  if (!$u || !$p || strtotime($u['expires_at']) <= time() || isDisabled($uid)) out(200, ['title' => settings()['site_name'], 'body' => 'افتح جدولك لمعرفة دوامك القادم.']);
   [$s] = nextShift($p, time());
   if ($s >= strtotime($u['expires_at'])) out(200, ['title' => settings()['site_name'], 'body' => 'اشتراكك ينتهي قبل استلامك القادم. جدده من «حسابي».']);
   $h = (int)round(($s - time()) / 3600);
